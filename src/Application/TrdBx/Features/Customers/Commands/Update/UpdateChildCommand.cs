@@ -15,6 +15,13 @@ public class UpdateChildCommand : ICacheInvalidatorRequest<Result<int>>
     [Display(Name = "UserName")]
     public string? UserName { get; set; }
 
+    [Display(Name ="Mobile1")]
+    public string? Mobile1 { get; set; }
+    [Display(Name ="Mobile2")]
+    public string? Mobile2 { get; set; }
+    [Display(Name ="Email")]
+    public string? Email { get; set; }
+
     [Display(Name = "IsTaxable")]
     public bool IsTaxable { get; set; }
     [Display(Name = "IsRenewable")]

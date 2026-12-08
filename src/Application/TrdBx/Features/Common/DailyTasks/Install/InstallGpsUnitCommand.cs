@@ -1,10 +1,11 @@
-﻿using CleanArchitecture.Blazor.Application.Features.Common;
+﻿using CleanArchitecture.Blazor.Application.Common.Results;
+using CleanArchitecture.Blazor.Application.Common.Services;
 using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
 using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Commands.DailyTasks.MarkTrackingUnitAsDamaged;
 using CleanArchitecture.Blazor.Application.Features.TrackingUnits.DTOs;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
 using CleanArchitecture.Blazor.Domain.Entities;
 using CleanArchitecture.Blazor.Domain.Enums;
-using CleanArchitecture.Blazor.Domain.Events;
 using System.ComponentModel.DataAnnotations;
 namespace CleanArchitecture.Blazor.Application.Features.TrackingUnits.Commands.DailyTasks.Install;
 
@@ -26,50 +27,23 @@ public class InstallTrackingUnitCommand : ICacheInvalidatorRequest<Result<int>>
     public string CacheKey => TrackingUnitCacheKey.GetAllCacheKey;
      public IEnumerable<string> Tags => TrackingUnitCacheKey.Tags;
 
-    //private class Mapping : Profile
-    //{
-    //    public Mapping()
-    //    {
-    //        CreateMap<TrackingUnitDto, InstallTrackingUnitCommand>(MemberList.None)
-    //            //.ForMember(dest => dest.Id, opt => opt.Ignore())
-    //            //.ForMember(dest => dest.TsDate, opt => opt.Ignore())
-    //            .ForMember(dest => dest.SimCardId, opt => opt.Ignore())
-    //            //.ForMember(dest => dest.TrackedAssetId, opt => opt.Ignore())
-    //            .ForMember(dest => dest.CustomerId, opt => opt.Ignore())
-    //            //.ForMember(dest => dest.InstallerId, opt => opt.Ignore())
-    //            //.ForMember(dest => dest.SubPackage, opt => opt.Ignore())
-    //            //.ForMember(dest => dest.InsMode, opt => opt.Ignore())
-    //            .ForMember(dest => dest.CreateDeservedServices, opt => opt.Ignore())
-    //            .ForMember(dest => dest.ApplyChangesOnWialon, opt => opt.Ignore());
 
-    //    }
-    //}
 
 
 }
 
-public class InstallTrackingUnitCommandHandler : SubscriptionSharedLogic, IRequestHandler<InstallTrackingUnitCommand, Result<int>>
+public class InstallTrackingUnitCommandHandler : IRequestHandler<InstallTrackingUnitCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<InstallTrackingUnitCommandHandler> _localizer;
-    //private readonly IWialonService _wialonService;
-    //public InstallTrackingUnitCommandHandler(IApplicationDbContextFactory dbContextFactory,
-    //                                     IStringLocalizer<InstallTrackingUnitCommandHandler> localizer,
-    //                                     IWialonService wialonService)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //    _wialonService = wialonService;
-    //}
-
-    private readonly IApplicationDbContextFactory _dbContextFactory;
+  private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public InstallTrackingUnitCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
     public async ValueTask<Result<int>> Handle(InstallTrackingUnitCommand request, CancellationToken cancellationToken)
     {
@@ -91,9 +65,10 @@ public class InstallTrackingUnitCommandHandler : SubscriptionSharedLogic, IReque
 
         var asset = await context.TrackedAssets.FindAsync(new object[] { request.TrackedAssetId }, cancellationToken) ?? throw new NotFoundException($"TrackedAsset with id: [{request.TrackedAssetId}] not found.");
 
-        var price = await GetCPrice(context, (int)request.CustomerId, unit.TrackingUnitModelId);
+        var price = await _subscriptionServices.PriceResolverForCustomerAsync(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
 
-        var serviceNo = await GenSerialNo(context, "ServiceLog", request.TsDate);
+        var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
+
 
         var serviceLog = new ServiceLog()
         {
@@ -113,7 +88,7 @@ public class InstallTrackingUnitCommandHandler : SubscriptionSharedLogic, IReque
                     serviceLog.ServiceTask = ServiceTask.ReInstall;
                     serviceLog.Description = string.Format("إعادة تركيب الوحدة المستعملة ({0}) في الأصل ({1}).", unit.SNo, asset.TrackedAssetNo);
                     serviceLog.IsDeserved = request.CreateDeservedServices;
-                    serviceLog.Amount = await GetSPrice(context, ServiceTask.ReInstall);
+                    serviceLog.Amount = await _subscriptionServices.ServicPriceeResolverAsync(context,ServiceTask.Check);
 
                     unit.CustomerId = request.CustomerId;
 
@@ -146,48 +121,28 @@ public class InstallTrackingUnitCommandHandler : SubscriptionSharedLogic, IReque
         asset.IsAvailable = false;
         asset.AddDomainEvent(new TrackedAssetUpdatedEvent(asset));
 
-        unit.UStatus = UStatus.InstalledInactive;
+        //unit.UStatus = UStatus.InstalledInactive;
         unit.UnitName = asset.TrackedAssetCode;
         unit.TrackedAssetId = request.TrackedAssetId;
         unit.SimCardId = request.SimCardId;
         unit.InsMode = request.InsMode;
 
-        // request.SubPackage switch
-        //         {
-        //             SubPackage.Active => Activate(unit, serviceLog, request.TsDate, price,true),
-        //             SubPackage.ActiveHosting => ActivateForHosting(unit, serviceLog, request.TsDate, price,true),
-        //             SubPackage.ActiveGprs => ActivateForGprs(unit, serviceLog, request.TsDate, price,true)
-        //         };
 
-        switch (request.SubPackage)
+
+        var sresult = request.SubPackage switch
         {
-            case SubPackage.Active:
-                {
-                    Activate(unit, serviceLog, request.TsDate, price,true);
-                    break;
-                }
-            case SubPackage.ActiveHosting:
-                {
-                    ActivateForHosting(unit, serviceLog, request.TsDate, price,true);
-                    break;
-                }
-            case SubPackage.ActiveGprs:
-                {
-                    ActivateForGprs(unit, serviceLog, request.TsDate, price,true);
-                    break;
-                }
-        }
-
-        serviceLog.AddDomainEvent(new ServiceLogCreatedEvent(serviceLog));
-
-        context.ServiceLogs.Add(serviceLog);
-
-        unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
+            SubPackage.Active        => await _subscriptionServices.ActivateAsync(unit, request.TsDate, price, cancellationToken),
+            SubPackage.ActiveHosting => await _subscriptionServices.ActivateHostingAsync(unit, request.TsDate, price, cancellationToken),
+            SubPackage.ActiveGprs    => await _subscriptionServices.ActivateGprsAsync(unit, request.TsDate, price, cancellationToken),
+            _ => throw new ArgumentOutOfRangeException(nameof(request.SubPackage))
+        };
 
 
+        var result = await _subscriptionServices.ApplyAsync(context, unit, serviceLog, sresult, cancellationToken);
 
-        var result = await context.SaveChangesAsync(cancellationToken);
-        if (result > 0)
+
+        if (result.Status == ApplyStatus.Applied)
+
         {
             if (request.ApplyChangesOnWialon)
                     {
@@ -198,11 +153,6 @@ public class InstallTrackingUnitCommandHandler : SubscriptionSharedLogic, IReque
             return await Result<int>.SuccessAsync(unit.Id); 
         }
         else
-            return await Result<int>.FailureAsync("TransferTrackingUnit Faild!");
+            return await Result<int>.FailureAsync("Install TrackingUnit Faild!");
     }
-
-
-
-
 }
-

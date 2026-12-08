@@ -1,6 +1,7 @@
 ﻿
 using Microsoft.Extensions.DependencyInjection;
 using CleanArchitecture.Blazor.Application.TrdBx.Services;
+using CleanArchitecture.Blazor.Application.Common.Services;
 namespace CleanArchitecture.Blazor.Application;
 
 /// <summary>
@@ -15,6 +16,12 @@ public static partial class DependencyInjection
     private static IServiceCollection AddDropDownServices(this IServiceCollection services)
     {
         services.AddScoped<IDropdownDataService, DropdownDataService>();
+        return services;
+    }
+
+    private static IServiceCollection AddSubscriptionServices(this IServiceCollection services)
+    {
+        services.AddScoped<ISubscriptionServices, SubscriptionServices>();
         return services;
     }
 }

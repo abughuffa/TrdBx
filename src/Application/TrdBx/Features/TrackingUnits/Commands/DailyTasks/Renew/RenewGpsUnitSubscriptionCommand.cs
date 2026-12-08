@@ -1,5 +1,4 @@
 ﻿using System.Text.RegularExpressions;
-using CleanArchitecture.Blazor.Application.Features.Common;
 using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
 using CleanArchitecture.Blazor.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
@@ -19,28 +18,18 @@ public class RenewTrackingUnitSubscriptionCommand : ICacheInvalidatorRequest<Res
     [Display(Name = "CreateAnnualSub")] public bool CreateAnnualSub { get; set; } = false;
     //[Display(Name = "InstallerId")] public string InstallerId { get; set; } = string.Empty;
 }
-public class RenewTrackingUnitSubscriptionCommandHandler : PriceSharedLogic, IRequestHandler<RenewTrackingUnitSubscriptionCommand, Result<int>>
+public class RenewTrackingUnitSubscriptionCommandHandler : IRequestHandler<RenewTrackingUnitSubscriptionCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<RenewTrackingUnitSubscriptionCommandHandler> _localizer;
-    //private readonly IWialonService _wialonService;
-    //public RenewTrackingUnitSubscriptionCommandHandler(IApplicationDbContextFactory dbContextFactory,
-    //                                     IStringLocalizer<RenewTrackingUnitSubscriptionCommandHandler> localizer,
-    //                                     IWialonService wialonService)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //    _wialonService = wialonService;
-    //}
-
     private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public RenewTrackingUnitSubscriptionCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
     public async ValueTask<Result<int>> Handle(RenewTrackingUnitSubscriptionCommand request, CancellationToken cancellationToken)
     {
@@ -67,6 +56,7 @@ public class RenewTrackingUnitSubscriptionCommandHandler : PriceSharedLogic, IRe
         var prefix = $"{request.TsDate:yyyyMM}-";
         var sequenceNumber = 1;
         var serialNo = string.Empty;
+        //var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
         var lastserviceLog = await context.ServiceLogs.Where(i => i.ServiceNo.StartsWith(prefix)).AsNoTracking().OrderByDescending(i => i.ServiceNo).FirstOrDefaultAsync();
         if (lastserviceLog != null)
             {
@@ -78,11 +68,13 @@ public class RenewTrackingUnitSubscriptionCommandHandler : PriceSharedLogic, IRe
             }
 
 
+
+
         foreach (var item in items)
         { 
             var xserviceNo  = $"{prefix}{sequenceNumber:D3}";
 
-            var price = await GetCPrice(context, (int)item.CustomerId, item.TrackingUnitModelId);
+            var price = await _subscriptionServices.PriceResolverForCustomerAsync(context, (int)item.CustomerId!, item.TrackingUnitModelId);
 
             var currentSubscription = item.Subscriptions?.OrderBy(x => x.Id).LastOrDefault();
 

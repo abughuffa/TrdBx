@@ -1,9 +1,10 @@
 ﻿using System.Text.RegularExpressions;
-using CleanArchitecture.Blazor.Application.Features.Common;
 using CleanArchitecture.Blazor.Application.Features.Tickets.Caching;
 using CleanArchitecture.Blazor.Application.Features.Tickets.DTOs;
 using CleanArchitecture.Blazor.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
+using CleanArchitecture.Blazor.Application.Common.Services;
 
 namespace CleanArchitecture.Blazor.Application.Features.Tickets.Commands.Create;
 
@@ -32,18 +33,23 @@ public class CreateTicketCommand : ICacheInvalidatorRequest<Result<int>>
     //}
 }
 
-public class CreateTicketCommandHandler : SerialForSharedLogic, IRequestHandler<CreateTicketCommand, Result<int>>
+public class CreateTicketCommandHandler : IRequestHandler<CreateTicketCommand, Result<int>>
 {
 
-             private readonly IObjectMapper _objectMapper;
-        private readonly IApplicationDbContextFactory _dbContextFactory;
-        public CreateTicketCommandHandler(
-            IObjectMapper objectMapper,
-            IApplicationDbContextFactory dbContextFactory)
-        {
-            _objectMapper = objectMapper;
-            _dbContextFactory = dbContextFactory;
-        }
+     private readonly IApplicationDbContextFactory _dbContextFactory;
+
+     private readonly IObjectMapper _objectMapper;
+
+    private readonly ISubscriptionServices _subscriptionServices;
+
+
+    public CreateTicketCommandHandler(
+       IApplicationDbContextFactory dbContextFactory, IObjectMapper objectMapper, ISubscriptionServices subscriptionServices)
+    {
+       _dbContextFactory = dbContextFactory;
+         _objectMapper = objectMapper;
+       _subscriptionServices = subscriptionServices;
+    }
 
     public async ValueTask<Result<int>> Handle(CreateTicketCommand request, CancellationToken cancellationToken)
     {
@@ -58,7 +64,8 @@ public class CreateTicketCommandHandler : SerialForSharedLogic, IRequestHandler<
 
         var desc = string.Empty;
         
-        var ticketNo = await GenSerialNo(context, "Ticket", request.TcDate);
+        var ticketNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.Ticket,request.TcDate);
+
 
         var items = await context.TrackingUnits.Where(x => request.Id.Contains(x.Id)).ToListAsync(cancellationToken);
 

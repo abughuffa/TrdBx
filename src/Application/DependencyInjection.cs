@@ -38,6 +38,8 @@ public static partial class DependencyInjection
        
         services.AddDropDownServices();
 
+        services.AddSubscriptionServices();
+
         return services;
     }
 }

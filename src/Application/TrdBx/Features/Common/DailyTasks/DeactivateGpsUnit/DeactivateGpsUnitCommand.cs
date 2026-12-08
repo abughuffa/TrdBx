@@ -1,5 +1,6 @@
-﻿using CleanArchitecture.Blazor.Application.Features.Common;
+﻿using CleanArchitecture.Blazor.Application.Common.Services;
 using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
 using CleanArchitecture.Blazor.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 namespace CleanArchitecture.Blazor.Application.Features.TrackingUnits.Commands.DailyTasks.DeactivateTrackingUnit;
@@ -31,28 +32,20 @@ public class DeactivateTrackingUnitCommand : ICacheInvalidatorRequest<Result<int
 //        }
 //    }
 }
-public class DeactivateTrackingUnitCommandHandler : SubscriptionSharedLogic, IRequestHandler<DeactivateTrackingUnitCommand, Result<int>>
+public class DeactivateTrackingUnitCommandHandler : IRequestHandler<DeactivateTrackingUnitCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<DeactivateTrackingUnitCommandHandler> _localizer;
-    //private readonly IWialonService _wialonService;
-    //public DeactivateTrackingUnitCommandHandler(IApplicationDbContextFactory dbContextFactory,
-    //                                     IStringLocalizer<DeactivateTrackingUnitCommandHandler> localizer,
-    //                                     IWialonService wialonService)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //    _wialonService = wialonService;
-    //}
+
 
     private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public DeactivateTrackingUnitCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
     public async ValueTask<Result<int>> Handle(DeactivateTrackingUnitCommand request, CancellationToken cancellationToken)
     {
@@ -65,9 +58,14 @@ public class DeactivateTrackingUnitCommandHandler : SubscriptionSharedLogic, IRe
             return await Result<int>.FailureAsync("Tracking Unit status should be InstalledActive, InstalledActiveGprs Or InstalledActiveHosting to Deactivate it.");
         }
 
-        var price = await  GetCPrice(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
+        // var price = await  GetCustomPriceAsync(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
 
-        var serviceNo = await GenSerialNo(context, "ServiceLog", request.TsDate);
+        // var serviceNo = await GenerateSerialNoAsync(context, "ServiceLog", request.TsDate);
+
+        var price = await _subscriptionServices.PriceResolverForCustomerAsync(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
+
+        var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
+        
 
         //if (request.ApplyChangesToDatabase)
         //{
@@ -86,30 +84,31 @@ public class DeactivateTrackingUnitCommandHandler : SubscriptionSharedLogic, IRe
                 WialonTasks = []
             };
 
-            var result = Deactivate(unit, serviceLog, request.TsDate, price, request.ApplyChangesToDatabase);
+        var sresult = await _subscriptionServices.DeactivateAsync(unit, request.TsDate, price, cancellationToken);
 
-            if (serviceLog.Subscriptions.Count == 0) serviceLog.IsDeserved = false;
+        if (sresult.Unit.TakenActions.Count() == 0) serviceLog.IsDeserved = false;
 
-            serviceLog.AddDomainEvent(new ServiceLogCreatedEvent(serviceLog));
 
-           context.ServiceLogs.Add(serviceLog);
+        if (request.ApplyChangesToDatabase)
+        {
 
-            unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
+            var result = await _subscriptionServices.ApplyAsync(context, unit, serviceLog, sresult);
 
-            var rowsAffected = await context.SaveChangesAsync(cancellationToken);
-
-            if (rowsAffected > 0)
+            if (result.Status == ApplyStatus.Applied)
             {
-            if (request.ApplyChangesOnWialon)
-                    {
-                        //ExcuteRegistredTasks Here
-                        return await Result<int>.SuccessAsync(unit.Id);
-                    }
-            
-            return await Result<int>.SuccessAsync(unit.Id);
+                if (request.ApplyChangesOnWialon)
+                        {
+                            //ExcuteRegistredTasks Here
+                            return await Result<int>.SuccessAsync(unit.Id);
+                        }
+                
+                return await Result<int>.SuccessAsync(unit.Id); 
             }
             else
-                return await Result<int>.FailureAsync(result);
+                return await Result<int>.FailureAsync("Deactivate TrackingUnit Faild!");
+        }
+        else
+            return await Result<int>.FailureAsync("Deactivate TrackingUnit Faild!");
 
 
 

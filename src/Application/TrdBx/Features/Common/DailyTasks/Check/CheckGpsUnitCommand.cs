@@ -1,5 +1,6 @@
-﻿using CleanArchitecture.Blazor.Application.Features.Common;
+﻿using CleanArchitecture.Blazor.Application.Common.Services;
 using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
 using CleanArchitecture.Blazor.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 
@@ -29,28 +30,18 @@ public class CheckTrackingUnitCommand : ICacheInvalidatorRequest<Result<int>>
     //    }
     //}
 }
-public class CheckTrackingUnitCommandHandler : PriceSharedLogic, IRequestHandler<CheckTrackingUnitCommand, Result<int>>
+public class CheckTrackingUnitCommandHandler : IRequestHandler<CheckTrackingUnitCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<ActivateTrackingUnitCommandHandler> _localizer;
-    //private readonly IWialonService _wialonService;
-    //public ActivateTrackingUnitCommandHandler(IApplicationDbContextFactory dbContextFactory, 
-    //                                     IStringLocalizer<ActivateTrackingUnitCommandHandler> localizer,
-    //                                     IWialonService wialonService)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //    _wialonService = wialonService;
-    //}
-
     private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public CheckTrackingUnitCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
 
     public async ValueTask<Result<int>> Handle(CheckTrackingUnitCommand request, CancellationToken cancellationToken)
@@ -64,9 +55,13 @@ public class CheckTrackingUnitCommandHandler : PriceSharedLogic, IRequestHandler
             return await Result<int>.FailureAsync("Tracking Unit status should be Installed to Check it.");
         }
 
-        var sprice = await GetSPrice(context,ServiceTask.Check);
+        var sprice = await _subscriptionServices.ServicPriceeResolverAsync(context,ServiceTask.Check);
 
-        var serviceNo = await GenSerialNo(context, "ServiceLog", request.TsDate);
+        //var serviceNo = await GenerateSerialNoAsync(context, "ServiceLog", request.TsDate);
+
+        var price = await _subscriptionServices.PriceResolverForCustomerAsync(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
+
+        var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
 
         var serviceLog = new ServiceLog()
         {

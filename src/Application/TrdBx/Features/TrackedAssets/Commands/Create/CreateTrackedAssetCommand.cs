@@ -1,15 +1,14 @@
 ﻿using System.Text.RegularExpressions;
-using CleanArchitecture.Blazor.Application.Features.Common;
 using CleanArchitecture.Blazor.Application.Features.TrackedAssets.Caching;
-// using CleanArchitecture.Blazor.Application.Features.TrackedAssets.Mappers;
 using System.ComponentModel.DataAnnotations;
+using CleanArchitecture.Blazor.Application.Common.Services;
+
 namespace CleanArchitecture.Blazor.Application.Features.TrackedAssets.Commands.Create;
 
 public class CreateTrackedAssetCommand : ICacheInvalidatorRequest<Result<int>>
 {
     [Display(Name = "Id")]
     public int Id { get; set; }
-
     [Display(Name = "TrackedAssetCode")]
     public string? TrackedAssetCode { get; set; }
     [Display(Name = "VinSerNo")]
@@ -18,31 +17,29 @@ public class CreateTrackedAssetCommand : ICacheInvalidatorRequest<Result<int>>
     public string? PlateNo { get; set; }
     [Display(Name = "TrackedAssetDesc")]
     public string? TrackedAssetDesc { get; set; }
-
     public string CacheKey => TrackedAssetCacheKey.GetAllCacheKey;
-     public IEnumerable<string> Tags => TrackedAssetCacheKey.Tags;
+    public IEnumerable<string> Tags => TrackedAssetCacheKey.Tags;
 
-    //private class Mapping : Profile
-    //{
-    //    public Mapping()
-    //    {
-    //        CreateMap<CreateTrackedAssetCommand, TrackedAsset>(MemberList.None);
-    //    }
-    //}
+
 }
 
-public class CreateTrackedAssetCommandHandler : SerialForSharedLogic, IRequestHandler<CreateTrackedAssetCommand, Result<int>>
+public class CreateTrackedAssetCommandHandler : IRequestHandler<CreateTrackedAssetCommand, Result<int>>
 {
 
-          private readonly IObjectMapper _objectMapper;
-        private readonly IApplicationDbContextFactory _dbContextFactory;
-        public CreateTrackedAssetCommandHandler(
-            IObjectMapper objectMapper,
-            IApplicationDbContextFactory dbContextFactory)
-        {
-            _objectMapper = objectMapper;
-            _dbContextFactory = dbContextFactory;
-        }
+    private readonly IApplicationDbContextFactory _dbContextFactory;
+
+    private readonly IObjectMapper _objectMapper;
+
+    private readonly ISubscriptionServices _subscriptionServices;
+
+
+    public CreateTrackedAssetCommandHandler(
+       IApplicationDbContextFactory dbContextFactory, IObjectMapper objectMapper, ISubscriptionServices subscriptionServices)
+    {
+       _dbContextFactory = dbContextFactory;
+         _objectMapper = objectMapper;
+       _subscriptionServices = subscriptionServices;
+    }
 
     public async ValueTask<Result<int>> Handle(CreateTrackedAssetCommand request, CancellationToken cancellationToken)
     {
@@ -54,7 +51,8 @@ public class CreateTrackedAssetCommandHandler : SerialForSharedLogic, IRequestHa
         var item = _objectMapper.Map<TrackedAsset>(request);
 
 
-        item.TrackedAssetNo = await GenTrackedAssetSerialNo(context);
+        item.TrackedAssetNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.TrackedAsset,null);
+
         item.TrackedAssetCode = request.TrackedAssetCode ?? request.PlateNo ?? request.VinSerNo ?? "غير محدد";
         // raise a create domain event
 

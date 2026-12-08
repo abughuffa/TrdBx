@@ -1,7 +1,7 @@
-﻿using CleanArchitecture.Blazor.Application.Features.Common;
+﻿using CleanArchitecture.Blazor.Application.Common.Services;
 using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
 using CleanArchitecture.Blazor.Domain.Enums;
-// using DocumentFormat.OpenXml.Wordprocessing;
 using System.ComponentModel.DataAnnotations;
 
 
@@ -14,28 +14,18 @@ public class RenewSubscriptionCommand : ICacheInvalidatorRequest<Result<int>>
     [Display(Name = "TsDate")] public DateOnly TsDate { get; set; } = DateOnly.FromDateTime(DateTime.Now);
     [Display(Name = "CreateAnnualSub")] public bool CreateAnnualSub { get; set; } = false;
 }
-public class RenewSubscriptionCommandHandler : PriceSharedLogic, IRequestHandler<RenewSubscriptionCommand, Result<int>>
+public class RenewSubscriptionCommandHandler : IRequestHandler<RenewSubscriptionCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<RenewTrackingUnitSubscriptionCommandHandler> _localizer;
-    //private readonly IWialonService _wialonService;
-    //public RenewTrackingUnitSubscriptionCommandHandler(IApplicationDbContextFactory dbContextFactory,
-    //                                     IStringLocalizer<RenewTrackingUnitSubscriptionCommandHandler> localizer,
-    //                                     IWialonService wialonService)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //    _wialonService = wialonService;
-    //}
-
-    private readonly IApplicationDbContextFactory _dbContextFactory;
+   private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public RenewSubscriptionCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
     public async ValueTask<Result<int>> Handle(RenewSubscriptionCommand request, CancellationToken cancellationToken)
     {
@@ -57,9 +47,10 @@ public class RenewSubscriptionCommandHandler : PriceSharedLogic, IRequestHandler
         var dailyFees = 0.0m;
         var OLF = SubPackageFees.ZeroFees;
 
-        var price = await GetCPrice(context,(int)unit.CustomerId!, unit.TrackingUnitModelId);
+        var price = await _subscriptionServices.PriceResolverForCustomerAsync(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
 
-        var serviceNo = await GenSerialNo(context, "ServiceLog", request.TsDate);
+        var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
+
 
         var currentSubscription = unit.Subscriptions?.OrderBy(x => x.Id).LastOrDefault();
 
@@ -116,7 +107,7 @@ public class RenewSubscriptionCommandHandler : PriceSharedLogic, IRequestHandler
                                     TrackingUnitId = unit.Id,
                                     SsDate = startDate,
                                     SeDate = endDate,
-                                    DailyFees = dailyFees,
+                                    DailyFees = dailyFees
                                     //Days = days,
                                     //Amount = Math.Round(days * dailyFees, 3, MidpointRounding.AwayFromZero),
                                 }];

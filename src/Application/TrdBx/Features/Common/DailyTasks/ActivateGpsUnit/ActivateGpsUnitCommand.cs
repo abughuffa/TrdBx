@@ -1,5 +1,7 @@
-﻿using CleanArchitecture.Blazor.Application.Features.Common;
+﻿using CleanArchitecture.Blazor.Application.Common.Services;
+using CleanArchitecture.Blazor.Application.Common.Shared;
 using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
 using CleanArchitecture.Blazor.Domain.Entities;
 using CleanArchitecture.Blazor.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
@@ -14,34 +16,19 @@ public class ActivateTrackingUnitCommand : ICacheInvalidatorRequest<Result<int>>
     [Display(Name = "ApplyChangesToDatabase")] public bool ApplyChangesToDatabase { get; set; } = true;
     [Display(Name = "ApplyChangesOnWialon")] public bool ApplyChangesOnWialon { get; set; } = true;
      public IEnumerable<string> Tags => TrackingUnitCacheKey.Tags;
-
-    //private class Mapping : Profile
-    //{
-    //    public Mapping()
-    //    {
-    //        CreateMap<TrackingUnitDto, ActivateTrackingUnitCommand>(MemberList.None)
-    //            //.ForMember(dest => dest.Id, opt => opt.Ignore())
-    //            .ForMember(dest => dest.TsDate, opt => opt.Ignore())
-    //            .ForMember(dest => dest.InstallerId, opt => opt.Ignore())
-    //            .ForMember(dest => dest.ApplyChangesOnWialon, opt => opt.Ignore());
-
-    //        CreateMap<ActivateTestCase, ActivateTrackingUnitCommand>(MemberList.None)
-    //      .ForMember(x => x.Id, s => s.MapFrom(y => y.TrackingUnitId));
-    //      //.ForMember(x => x.InstallerId, s => s.Ignore())
-    //      //.ForMember(x => x.ApplyChangesOnWialon, s => s.Ignore());
-    //    }
-    //}
 }
-public class ActivateTrackingUnitCommandHandler : SubscriptionSharedLogic, IRequestHandler<ActivateTrackingUnitCommand, Result<int>>
+public class ActivateTrackingUnitCommandHandler : IRequestHandler<ActivateTrackingUnitCommand, Result<int>>
 {
     private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public ActivateTrackingUnitCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
 
 
@@ -56,9 +43,13 @@ public class ActivateTrackingUnitCommandHandler : SubscriptionSharedLogic, IRequ
             return await Result<int>.FailureAsync("Tracking Unit status should be InstalledInactive, InstalledActiveGprs Or InstalledActiveHosting to Activate it.");
         }
 
-        var price = await GetCPrice(context,(int)unit.CustomerId!, unit.TrackingUnitModelId);
+        // var price = await _subscriptionServices.PriceResolverForCustomerAsync(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
 
-        var serviceNo = await GenSerialNo(context, "ServiceLog", request.TsDate);
+        // var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
+
+        var price = await _subscriptionServices.PriceResolverForCustomerAsync(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
+
+        var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
 
         var serviceLog = new ServiceLog()
         {
@@ -66,7 +57,6 @@ public class ActivateTrackingUnitCommandHandler : SubscriptionSharedLogic, IRequ
             ServiceNo = serviceNo,
             ServiceTask = ServiceTask.ActivateUnit,
             CustomerId = (int)unit.CustomerId,
-            //InstallerId = request.InstallerId,
             SerDate = request.TsDate,
             Amount = 0.0m,
             IsDeserved = true,
@@ -75,30 +65,35 @@ public class ActivateTrackingUnitCommandHandler : SubscriptionSharedLogic, IRequ
             WialonTasks = []
         };
 
-        Activate(unit, serviceLog, request.TsDate, price, request.ApplyChangesToDatabase);
+        var sresult = await _subscriptionServices.ActivateAsync(unit, request.TsDate, price, cancellationToken);
 
-        if (serviceLog.Subscriptions.Count == 0) serviceLog.IsDeserved = false;
+        // if (sresult.Unit.TakenActions.Count() == 0) serviceLog.IsDeserved = false;
 
-        serviceLog.AddDomainEvent(new ServiceLogCreatedEvent(serviceLog));
+        // var sresult = await _subscriptionServices.ActivateAsync(unit, serviceLog, request.TsDate, price, cancellationToken);
 
-        context.ServiceLogs.Add(serviceLog);
+        // if (sresult.Unit.TakenActions.Count() == 0) serviceLog.IsDeserved = false;
 
-        unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
-
-        var result = await context.SaveChangesAsync(cancellationToken);
-
-        if (result > 0)
+        if (request.ApplyChangesToDatabase)
         {
-            if (request.ApplyChangesOnWialon)
-                    {
-                        //ExcuteRegistredTasks Here
-                        return await Result<int>.SuccessAsync(unit.Id);
-                    }
-            
-            return await Result<int>.SuccessAsync(unit.Id); 
+
+           var result = await _subscriptionServices.ApplyAsync(context, unit, serviceLog,sresult);
+
+
+            if (result.Status == ApplyStatus.Applied)
+            {
+                if (request.ApplyChangesOnWialon)
+                        {
+                            //ExcuteRegistredTasks Here
+                            return await Result<int>.SuccessAsync(unit.Id);
+                        }
+                
+                return await Result<int>.SuccessAsync(unit.Id); 
+            }
+            else
+                return await Result<int>.FailureAsync("Activate TrackingUnit Faild!");
         }
         else
-            return await Result<int>.FailureAsync("ActivateTrackingUnit Faild!");
+            return await Result<int>.FailureAsync("Activate TrackingUnit Faild!");
 
     }
 }

@@ -1,5 +1,6 @@
-﻿using CleanArchitecture.Blazor.Application.Features.Common;
+﻿using CleanArchitecture.Blazor.Application.Common.Services;
 using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
 using CleanArchitecture.Blazor.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 namespace CleanArchitecture.Blazor.Application.Features.TrackingUnits.Commands.DailyTasks.ActivateTrackingUnitForHosting;
@@ -33,28 +34,18 @@ public class ActivateTrackingUnitForHostingCommand : ICacheInvalidatorRequest<Re
  //   }
 }
 
-public class ActivateTrackingUnitForHostingCommandHandler : SubscriptionSharedLogic, IRequestHandler<ActivateTrackingUnitForHostingCommand, Result<int>>
+public class ActivateTrackingUnitForHostingCommandHandler : IRequestHandler<ActivateTrackingUnitForHostingCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<ActivateTrackingUnitForHostingCommandHandler> _localizer;
-    //private readonly IWialonService _wialonService;
-    //public ActivateTrackingUnitForHostingCommandHandler(IApplicationDbContextFactory dbContextFactory,
-    //                                     IStringLocalizer<ActivateTrackingUnitForHostingCommandHandler> localizer,
-    //                                     IWialonService wialonService)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //    _wialonService = wialonService;
-    //}
-
     private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public ActivateTrackingUnitForHostingCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
     public async ValueTask<Result<int>> Handle(ActivateTrackingUnitForHostingCommand request, CancellationToken cancellationToken)
     {
@@ -67,9 +58,13 @@ public class ActivateTrackingUnitForHostingCommandHandler : SubscriptionSharedLo
             return await Result<int>.FailureAsync("Tracking Unit status should be InstalledInactive, InstalledActiveGprs or InstalledActive to Active it for Hosting.");
         }
 
-        var price = await  GetCPrice(context,(int)unit.CustomerId!, unit.TrackingUnitModelId);
+        // var price = await  GetCustomPriceAsync(context,(int)unit.CustomerId!, unit.TrackingUnitModelId);
 
-        var serviceNo = await GenSerialNo(context, "ServiceLog", request.TsDate);
+        // var serviceNo = await GenerateSerialNoAsync(context, "ServiceLog", request.TsDate);
+
+        var price = await _subscriptionServices.PriceResolverForCustomerAsync(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
+
+        var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
 
         var serviceLog = new ServiceLog()
         {
@@ -86,30 +81,48 @@ public class ActivateTrackingUnitForHostingCommandHandler : SubscriptionSharedLo
             WialonTasks = new List<WialonTask>()
         };
 
-        ActivateForHosting(unit, serviceLog, request.TsDate, price,request.ApplyChangesToDatabase);
+        var sresult = await _subscriptionServices.ActivateHostingAsync(unit, request.TsDate, price, cancellationToken);
 
-        if (serviceLog.Subscriptions.Count == 0) serviceLog.IsDeserved = false;
+        if (sresult.Unit.TakenActions.Count() == 0) serviceLog.IsDeserved = false;
 
-        serviceLog.AddDomainEvent(new ServiceLogCreatedEvent(serviceLog));
+        // await ActivateHostingAsync(unit, serviceLog, request.TsDate, price, cancellationToken);
 
-        context.ServiceLogs.Add(serviceLog);
+        // if (serviceLog.Subscriptions.Count == 0) serviceLog.IsDeserved = false;
 
-        unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
+        // serviceLog.AddDomainEvent(new ServiceLogCreatedEvent(serviceLog));
 
-        var result = await context.SaveChangesAsync(cancellationToken);
+        // context.ServiceLogs.Add(serviceLog);
 
-        if (result > 0)
+        // unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
+
+        if (request.ApplyChangesToDatabase)
         {
-            if (request.ApplyChangesOnWialon)
-                    {
-                        //ExcuteRegistredTasks Here
-                        return await Result<int>.SuccessAsync(unit.Id);
-                    }
-            
-            return await Result<int>.SuccessAsync(unit.Id);
+            var result = await _subscriptionServices.ApplyAsync(context, unit, serviceLog,sresult);
+
+            // serviceLog.AddDomainEvent(new ServiceLogCreatedEvent(serviceLog));
+
+            // context.ServiceLogs.Add(serviceLog);
+
+            // unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
+
+            // var result = await context.SaveChangesAsync(cancellationToken);
+
+            if (result.Status == ApplyStatus.Applied)
+
+            {
+                if (request.ApplyChangesOnWialon)
+                        {
+                            //ExcuteRegistredTasks Here
+                            return await Result<int>.SuccessAsync(unit.Id);
+                        }
+                
+                return await Result<int>.SuccessAsync(unit.Id); 
+            }
+            else
+                return await Result<int>.FailureAsync("Activate For Hosting TrackingUnit Faild!");
         }
         else
-            return await Result<int>.FailureAsync("TransferTrackingUnit Faild!");
+            return await Result<int>.FailureAsync("Activate For Hosting TrackingUnit Faild!");
     }
 
 }

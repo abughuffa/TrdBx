@@ -10,6 +10,13 @@ public class CreateParentCommand : ICacheInvalidatorRequest<Result<int>>
 
     [Display(Name = "Name")]
     public string? Name { get; set; }
+    [Display(Name ="Mobile1")]
+    public string? Mobile1 { get; set; } = string.Empty;
+    [Display(Name ="Mobile2")]
+    public string? Mobile2 { get; set; } = string.Empty;
+    [Display(Name ="Email")]
+    public string? Email { get; set; } = string.Empty;
+
     [Display(Name = "Account")]
     public string? Account { get; set; }
     [Display(Name = "UserName")]

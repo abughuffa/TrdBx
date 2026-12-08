@@ -1,7 +1,8 @@
 ﻿using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
 using CleanArchitecture.Blazor.Domain.Enums;
-using CleanArchitecture.Blazor.Application.Features.Common;
 using System.ComponentModel.DataAnnotations;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
+using CleanArchitecture.Blazor.Application.Common.Services;
 namespace CleanArchitecture.Blazor.Application.Features.TrackingUnits.Commands.DailyTasks.InstallOrReplaceSim;
 
 public class InstallOrReplaceSimCommand : ICacheInvalidatorRequest<Result<int>>
@@ -29,7 +30,7 @@ public class InstallOrReplaceSimCommand : ICacheInvalidatorRequest<Result<int>>
     //}
 }
 
-public class InstallOrReplaceSimCommandHandler :PriceSharedLogic, IRequestHandler<InstallOrReplaceSimCommand, Result<int>>
+public class InstallOrReplaceSimCommandHandler : IRequestHandler<InstallOrReplaceSimCommand, Result<int>>
 {
     //private readonly IApplicationDbContextFactory _dbContextFactory;
     //private readonly IStringLocalizer<ReassignTrackingUnitOwnerCommandHandler> _localizer;
@@ -41,13 +42,15 @@ public class InstallOrReplaceSimCommandHandler :PriceSharedLogic, IRequestHandle
     //}
 
     private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public InstallOrReplaceSimCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
     public async ValueTask<Result<int>> Handle(InstallOrReplaceSimCommand request, CancellationToken cancellationToken)
     {
@@ -71,7 +74,7 @@ public class InstallOrReplaceSimCommandHandler :PriceSharedLogic, IRequestHandle
 
         var serviceLog = new ServiceLog()
         {
-            ServiceNo = await GenSerialNo(context, "ServiceLog", request.TsDate),
+            ServiceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate),
             CustomerId = (int)unit.CustomerId!,
             SerDate = request.TsDate,
             IsDeserved = request.CreateDeservedServices,
@@ -83,11 +86,13 @@ public class InstallOrReplaceSimCommandHandler :PriceSharedLogic, IRequestHandle
         if (unit.SimCardId == null)
         {
             //InstallSim  
-            var serviceNo = await GenSerialNo(context, "ServiceLog", request.TsDate);
+            var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
+
 
             serviceLog.Description = string.Format("تركيب شريحة الاتصال ({0}) للوحدة ({1}).", nsim.SimCardNo, unit.SNo);
             serviceLog.ServiceTask = ServiceTask.InstallSimCard;
-            serviceLog.Amount = await GetSPrice(context, ServiceTask.InstallSimCard);
+            serviceLog.Amount = await _subscriptionServices.ServicPriceeResolverAsync(context,ServiceTask.InstallSimCard);
+
         }
         else
         {
@@ -99,7 +104,8 @@ public class InstallOrReplaceSimCommandHandler :PriceSharedLogic, IRequestHandle
 
             serviceLog.Description = string.Format("استبدال شريحة اتصال الوحدة ({0}) بالشريحة ({1}).", unit.SNo, nsim.SimCardNo);
             serviceLog.ServiceTask = ServiceTask.ReplacSimCard;
-            serviceLog.Amount = await GetSPrice(context, ServiceTask.ReplacSimCard);
+            serviceLog.Amount = await _subscriptionServices.ServicPriceeResolverAsync(context,ServiceTask.ReplacSimCard);
+
         }
 
         nsim.SStatus = SStatus.Installed;

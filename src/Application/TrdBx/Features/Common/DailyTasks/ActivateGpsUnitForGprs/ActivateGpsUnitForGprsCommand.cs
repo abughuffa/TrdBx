@@ -1,5 +1,7 @@
-﻿using CleanArchitecture.Blazor.Application.Features.Common;
+﻿using CleanArchitecture.Blazor.Application.Common.Services;
+using CleanArchitecture.Blazor.Application.Common.Shared;
 using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
 using CleanArchitecture.Blazor.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
 namespace CleanArchitecture.Blazor.Application.Features.TrackingUnits.Commands.DailyTasks.ActivateTrackingUnitForGprs;
@@ -15,46 +17,20 @@ public class ActivateTrackingUnitForGprsCommand :  ICacheInvalidatorRequest<Resu
     public string CacheKey => TrackingUnitCacheKey.GetAllCacheKey;
      public IEnumerable<string> Tags => TrackingUnitCacheKey.Tags;
 
-    //private class Mapping : Profile
-    //{
-    //    public Mapping()
-    //    {
-    //        CreateMap<TrackingUnitDto, ActivateTrackingUnitForGprsCommand>(MemberList.None)
-    //            //.ForMember(dest => dest.Id, opt => opt.Ignore())
-    //            .ForMember(dest => dest.TsDate, opt => opt.Ignore())
-    //            .ForMember(dest => dest.InstallerId, opt => opt.Ignore())
-    //            .ForMember(dest => dest.ApplyChangesOnWialon, opt => opt.Ignore());
-
-    //        CreateMap<ActivateGprsTestCase, ActivateTrackingUnitForGprsCommand>(MemberList.None)
-    //     .ForMember(x => x.Id, s => s.MapFrom(y => y.TrackingUnitId));
-    //        //.ForMember(x => x.InstallerId, s => s.Ignore())
-    //        //.ForMember(x => x.ApplyChangesOnWialon, s => s.Ignore());
-    //    }
-    //}
 }
 
-public class ActivateTrackingUnitForGprsCommandHandler : SubscriptionSharedLogic, IRequestHandler<ActivateTrackingUnitForGprsCommand, Result<int>>
+public class ActivateTrackingUnitForGprsCommandHandler : IRequestHandler<ActivateTrackingUnitForGprsCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<ActivateTrackingUnitForGprsCommandHandler> _localizer;
-    //private readonly IWialonService _wialonService;
-    //public ActivateTrackingUnitForGprsCommandHandler(IApplicationDbContextFactory dbContextFactory,
-    //                                     IStringLocalizer<ActivateTrackingUnitForGprsCommandHandler> localizer,
-    //                                     IWialonService wialonService)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //    _wialonService = wialonService;
-    //}
-
     private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public ActivateTrackingUnitForGprsCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
     public async ValueTask<Result<int>> Handle(ActivateTrackingUnitForGprsCommand request, CancellationToken cancellationToken)
     {
@@ -67,9 +43,14 @@ public class ActivateTrackingUnitForGprsCommandHandler : SubscriptionSharedLogic
             return await Result<int>.FailureAsync("Tracking Unit status should be InstalledInactive, InstalledActive Or InstalledActiveHosting to Activate it for Gprs.");
         }
 
-        var price = await GetCPrice(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
+        var price = await _subscriptionServices.PriceResolverForCustomerAsync(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
 
-        var serviceNo = await GenSerialNo(context, "ServiceLog", request.TsDate);
+        var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
+
+
+        // var price = await GetCustomPriceAsync(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
+
+        // var serviceNo = await GenerateSerialNoAsync(context, "ServiceLog", request.TsDate);
 
         var serviceLog = new ServiceLog()
         {
@@ -77,7 +58,6 @@ public class ActivateTrackingUnitForGprsCommandHandler : SubscriptionSharedLogic
             ServiceNo = serviceNo,
             ServiceTask = ServiceTask.ActivateUnitForGprs,
             CustomerId = (int)unit.CustomerId,
-            //InstallerId = request.InstallerId,
             SerDate = request.TsDate,
             Amount = 0.0m,
             IsDeserved = true,
@@ -86,30 +66,47 @@ public class ActivateTrackingUnitForGprsCommandHandler : SubscriptionSharedLogic
             WialonTasks = []
         };
 
-        ActivateForGprs(unit, serviceLog, request.TsDate, price, request.ApplyChangesToDatabase);
+        // await ActivateGprsAsync(unit, serviceLog, request.TsDate, price, cancellationToken);
 
-        if (serviceLog.Subscriptions.Count == 0) serviceLog.IsDeserved = false;
+        // if (serviceLog.Subscriptions.Count == 0) serviceLog.IsDeserved = false;
 
-        serviceLog.AddDomainEvent(new ServiceLogCreatedEvent(serviceLog));
+        var sresult = await _subscriptionServices.ActivateGprsAsync(unit, request.TsDate, price, cancellationToken);
 
-        context.ServiceLogs.Add(serviceLog);
+        if (sresult.Unit.TakenActions.Count() == 0) serviceLog.IsDeserved = false;
 
-        unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
+        // serviceLog.AddDomainEvent(new ServiceLogCreatedEvent(serviceLog));
 
-        var result = await context.SaveChangesAsync(cancellationToken);
+        // context.ServiceLogs.Add(serviceLog);
 
-        if (result > 0)
+        // unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
+
+        if (request.ApplyChangesToDatabase)
         {
-            if (request.ApplyChangesOnWialon)
-                    {
-                        //ExcuteRegistredTasks Here
-                        return await Result<int>.SuccessAsync(unit.Id);
-                    }
-            
-            return await Result<int>.SuccessAsync(unit.Id);
+            var result = await _subscriptionServices.ApplyAsync(context, unit, serviceLog,sresult);
+
+            // serviceLog.AddDomainEvent(new ServiceLogCreatedEvent(serviceLog));
+
+            // context.ServiceLogs.Add(serviceLog);
+
+            // unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
+
+            // var result = await context.SaveChangesAsync(cancellationToken);
+
+            if (result.Status == ApplyStatus.Applied)
+            {
+                if (request.ApplyChangesOnWialon)
+                        {
+                            //ExcuteRegistredTasks Here
+                            return await Result<int>.SuccessAsync(unit.Id);
+                        }
+                
+                return await Result<int>.SuccessAsync(unit.Id); 
+            }
+            else
+                return await Result<int>.FailureAsync("Activate For Gprs TrackingUnit Faild!");
         }
         else
-            return await Result<int>.FailureAsync("TransferTrackingUnit Faild!");
+            return await Result<int>.FailureAsync("Activate For Gprs TrackingUnit Faild!");
 
 
 

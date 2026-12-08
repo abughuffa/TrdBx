@@ -1,7 +1,8 @@
 ﻿using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
-using CleanArchitecture.Blazor.Application.Features.Common;
 using CleanArchitecture.Blazor.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
+using CleanArchitecture.Blazor.Application.Common.Services;
 namespace CleanArchitecture.Blazor.Application.Features.TrackingUnits.Commands.DailyTasks.MarkTrackingUnitAsLost;
 
 public class MarkTrackingUnitAsLostCommand : ICacheInvalidatorRequest<Result<int>>
@@ -14,37 +15,20 @@ public class MarkTrackingUnitAsLostCommand : ICacheInvalidatorRequest<Result<int
     public string CacheKey => TrackingUnitCacheKey.GetAllCacheKey;
      public IEnumerable<string> Tags => TrackingUnitCacheKey.Tags;
 
-    //private class Mapping : Profile
-    //{
-    //    public Mapping()
-    //    {
-    //        CreateMap<TrackingUnitDto, MarkTrackingUnitAsDamagedCommand>(MemberList.None)
-    //            //.ForMember(dest => dest.Id, opt => opt.Ignore())
-    //            .ForMember(dest => dest.TsDate, opt => opt.Ignore());
-    //    }
-    //}
-
 }
 
-public class MarkTrackingUnitAsLostCommandHandler :SubscriptionSharedLogic , IRequestHandler<MarkTrackingUnitAsLostCommand, Result<int>>
+public class MarkTrackingUnitAsLostCommandHandler : IRequestHandler<MarkTrackingUnitAsLostCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<MarkTrackingUnitAsDamagedCommandHandler> _localizer;
-    //public MarkTrackingUnitAsDamagedCommandHandler(IApplicationDbContextFactory dbContextFactory,
-    //                                     IStringLocalizer<MarkTrackingUnitAsDamagedCommandHandler> localizer)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //}
-
-    private readonly IApplicationDbContextFactory _dbContextFactory;
+        private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public MarkTrackingUnitAsLostCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
     public async ValueTask<Result<int>> Handle(MarkTrackingUnitAsLostCommand request, CancellationToken cancellationToken)
     {
@@ -63,13 +47,13 @@ public class MarkTrackingUnitAsLostCommandHandler :SubscriptionSharedLogic , IRe
 
         var asset = await context.TrackedAssets.Where(x => x.Id == (int)unit.TrackedAssetId).FirstAsync();
 
-        var price = await GetCPrice(context,(int)unit.CustomerId, unit.TrackingUnitModelId);
+        var price = await _subscriptionServices.PriceResolverForCustomerAsync(context, (int)unit.CustomerId!, unit.TrackingUnitModelId);
 
-        var serviceNo = await GenSerialNo(context, "ServiceLog", request.TsDate);
+        var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
 
         var serviceLog = new ServiceLog()
         {
-            Description = string.Empty,
+            Description = string.Format("تعيين كمفقود - بتنفيذ اجراء استرجاع الوحدة ({0}) من الأصل ({1}).", unit.SNo, asset.TrackedAssetNo),
             ServiceNo = serviceNo,
             ServiceTask = ServiceTask.StatusUpdate,
             CustomerId = (int)unit.CustomerId,
@@ -81,74 +65,87 @@ public class MarkTrackingUnitAsLostCommandHandler :SubscriptionSharedLogic , IRe
             WialonTasks = new List<WialonTask>()
         };
 
+        ApplyOutcome result;
+
         if (unit.UStatus == UStatus.InstalledActive || unit.UStatus == UStatus.InstalledActiveHosting || unit.UStatus == UStatus.InstalledActiveGprs)
         {
-            serviceLog.Description = string.Format("تعيين كمفقود - بتنفيذ اجراء استرجاع الوحدة ({0}) من الأصل ({1}).", unit.SNo, asset.TrackedAssetNo);
-            Deactivate(unit, serviceLog, request.TsDate, price,true);
-                    serviceLog.WialonTasks.Add(new WialonTask()
+            serviceLog.Amount = 0.0m;
+
+            var sresult = await _subscriptionServices.DeactivateAsync(unit, request.TsDate, price, cancellationToken);
+
+            result = await _subscriptionServices.ApplyAsync(context, unit, serviceLog, sresult);
+
+            asset.IsAvailable = true;
+
+            unit.UnitName = null;
+            unit.UStatus = UStatus.Lost;
+            unit.TrackedAssetId = null;
+            unit.InsMode = InsMode.Null;
+
+            if (result.Status == ApplyStatus.Applied)
             {
-                TrackingUnitId = unit.Id,
-                WialonAPIAction = WialonAPIAction.CheckOnWialon,
-                Description = string.Format(" تحقق من الوحدة ({0}) على منصة ويلون.", unit.SNo),
-                ExcDate = request.TsDate,
-                IsExecuted = false,
-            });
+                unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
 
+                await context.SaveChangesAsync(cancellationToken);
 
-        }
-        else if (unit.UStatus == UStatus.InstalledInactive && unit.IsOnWialon)
-        {
-            serviceLog.Description = string.Format("تعيين كمفقود - بتنفيذ اجراء استرجاع الوحدة ({0}) من الأصل ({1}).", unit.SNo, asset.TrackedAssetNo);
-            serviceLog.WialonTasks.Add(new WialonTask()
-            {
-                TrackingUnitId = unit.Id,
-                WialonAPIAction = WialonAPIAction.RemoveFromWialon,
-                Description = string.Format("حذف الوحدة ({0}) من منصة ويلون.", unit.SNo),
-                ExcDate = request.TsDate,
-                IsExecuted = false,
-            });
-                    serviceLog.WialonTasks.Add(new WialonTask()
-            {
-                TrackingUnitId = unit.Id,
-                WialonAPIAction = WialonAPIAction.CheckOnWialon,
-                Description = string.Format(" تحقق من الوحدة ({0}) على منصة ويلون.", unit.SNo),
-                ExcDate = request.TsDate,
-                IsExecuted = false,
-            });
-        }
-
-
-
-        asset.IsAvailable = true;
-
-        unit.UnitName = null;
-        unit.UStatus = UStatus.Lost;
-        unit.TrackedAssetId = null;
-        unit.InsMode = InsMode.Null;
-
-        serviceLog.Amount = 0.0m;
-
-        serviceLog.AddDomainEvent(new ServiceLogCreatedEvent(serviceLog));
-        
-        context.ServiceLogs.Add(serviceLog);
-
-        unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
-
-        var result = await context.SaveChangesAsync(cancellationToken);
-        if (result > 0)
-        {
-            if (request.ApplyChangesOnWialon)
-            {
-                //ExcuteRegistredTasks Here
+                if (request.ApplyChangesOnWialon)
+                        {
+                            //ExcuteRegistredTasks Here
+                            return await Result<int>.SuccessAsync(unit.Id);
+                        }
+                
+                return await Result<int>.SuccessAsync(unit.Id); 
             }
-            return await Result<int>.SuccessAsync(unit.Id);
-        }
+            else
+                return await Result<int>.FailureAsync("Deactivate TrackingUnit Faild!");
+        } 
         else
-            return await Result<int>.FailureAsync("MarkTrackingUnitAsLost Faild!");
+        {
+            asset.IsAvailable = true;
 
+            unit.UnitName = null;
+            unit.UStatus = UStatus.Lost;
+            unit.TrackedAssetId = null;
+            unit.InsMode = InsMode.Null;
 
+            if (unit.IsOnWialon)
+            {
+                serviceLog.WialonTasks.Add(new WialonTask()
+                {
+                    TrackingUnitId = unit.Id,
+                    WialonAPIAction = WialonAPIAction.RemoveFromWialon,
+                    Description = string.Format("حذف الوحدة ({0}) من منصة ويلون.", unit.SNo),
+                    ExcDate = request.TsDate,
+                    IsExecuted = false,
+                });
+            } else
+                serviceLog.WialonTasks.Add(new WialonTask()
+                {
+                    TrackingUnitId = unit.Id,
+                    WialonAPIAction = WialonAPIAction.CheckOnWialon,
+                    Description = string.Format(" تحقق من الوحدة ({0}) على منصة ويلون.", unit.SNo),
+                    ExcDate = request.TsDate,
+                    IsExecuted = false,
+                });
 
+            serviceLog.AddDomainEvent(new ServiceLogCreatedEvent(serviceLog));
 
+            context.ServiceLogs.Add(serviceLog);
+
+            unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
+
+            if (await context.SaveChangesAsync(cancellationToken) > 0)
+            {
+                if (request.ApplyChangesOnWialon)
+                {
+                    //ExcuteRegistredTasks Here
+                }
+                return await Result<int>.SuccessAsync(unit.Id);
+            }
+            else
+                return await Result<int>.FailureAsync("Replacing Sim Card for TrackingUnit Faild!");
+
+        }
     }
 }
 

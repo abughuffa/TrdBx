@@ -1,10 +1,11 @@
-﻿using CleanArchitecture.Blazor.Application.Features.Common;
-using CleanArchitecture.Blazor.Application.Features.ServiceLogs.Specifications;
+﻿using CleanArchitecture.Blazor.Application.Features.ServiceLogs.Specifications;
 using CleanArchitecture.Blazor.Application.Features.Invoices.Caching;
 using CleanArchitecture.Blazor.Application.Features.Invoices.DTOs;
 using CleanArchitecture.Blazor.Application.Features.Invoices.Helper;
 using CleanArchitecture.Blazor.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
+using CleanArchitecture.Blazor.Application.Common.Services;
 
 namespace CleanArchitecture.Blazor.Application.Features.Invoices.Commands.Create;
 
@@ -37,19 +38,23 @@ public class CreateInvoiceCommand : ICacheInvalidatorRequest<Result<int>>
     //}
 }
 
-public class CreateInvoiceCommandHandler : SerialForSharedLogic, IRequestHandler<CreateInvoiceCommand, Result<int>>
+public class CreateInvoiceCommandHandler : IRequestHandler<CreateInvoiceCommand, Result<int>>
 {
 
+private readonly ISubscriptionServices _subscriptionServices;
 
-        private readonly IObjectMapper _objectMapper;
-        private readonly IApplicationDbContextFactory _dbContextFactory;
-        public CreateInvoiceCommandHandler(
-            IObjectMapper objectMapper,
-            IApplicationDbContextFactory dbContextFactory)
-        {
-            _objectMapper = objectMapper;
-            _dbContextFactory = dbContextFactory;
-        }
+    private readonly IApplicationDbContextFactory _dbContextFactory;
+
+     private readonly IObjectMapper _objectMapper;
+
+    public CreateInvoiceCommandHandler(
+       IApplicationDbContextFactory dbContextFactory, IObjectMapper objectMapper, ISubscriptionServices subscriptionServices)
+    {
+       _dbContextFactory = dbContextFactory;
+         _objectMapper = objectMapper;
+       _subscriptionServices = subscriptionServices;
+    }
+
     public async ValueTask<Result<int>> Handle(CreateInvoiceCommand request, CancellationToken cancellationToken)
     {
 
@@ -62,7 +67,7 @@ public class CreateInvoiceCommandHandler : SerialForSharedLogic, IRequestHandler
 
         List<ServiceLog> serviceLogs = [];
 
-        var invoiceNo = await GenSerialNo(context, "Invoice", request.InvoiceDate); // Generate unique invoice number
+        var invoiceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.Invoice,request.InvoiceDate);
 
         // Create new invoice instance with basic information
         var invoice = new InvoiceDto()

@@ -177,74 +177,74 @@ public class ExecuteWialonTaskCommandHandler :
 
     private async Task<bool> AddToWialon(TrackingUnit unit)
     {
-        var result = _wialonService.CreateUnit((int)unit.Customer.Parent.WUserId,unit.UnitName, unit.TrackingUnitModel.WhwTypeId, "1");
+        //var result = _wialonService.CreateUnit((int)unit.Customer.Parent.WUserId,unit.UnitName, unit.TrackingUnitModel.WhwTypeId, "1");
 
-        if (result is not null) //api results
-        {
+        // if (result is not null) //api results
+        // {
             unit.IsOnWialon = true;
             //unit.WUnitId = from result
             unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
             return true;
-        }
-        else
-            return false;
+        // }
+        // else
+        //     return false;
     }
     private async Task<bool> ActivateOnWialon(TrackingUnit unit)
     {
 
-        var result = _wialonService.ActivateUnit((int)unit.WUnitId, "1");
+        //var result = _wialonService.ActivateUnit((int)unit.WUnitId, "1");
 
-        if (result is not null) //api results
-        {
+        // if (result is not null) //api results
+        // {
             unit.WStatus = WStatus.Active;
             unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
             return true;
-        }
-        else
-            return false;
+        // }
+        // else
+        //     return false;
     }
     private async Task<bool> DeactivateOnWialon(TrackingUnit unit)
     {
-        var result = _wialonService.ActivateUnit((int)unit.WUnitId, "0");
+       // var result = _wialonService.ActivateUnit((int)unit.WUnitId, "0");
 
-        if (result is not null) //api results
-        {
+        // if (result is not null) //api results
+        // {
             unit.WStatus = WStatus.Inactive;
             unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
             return true;
-        }
-        else
-            return false;
+        // }
+        // else
+        //     return false;
     }
     private async Task<bool> RemoveFromWialon(TrackingUnit unit)
     {
-        var result = _wialonService.DeleteItem((int)unit.WUnitId);
+       // var result = _wialonService.DeleteItem((int)unit.WUnitId);
 
-        if (result is not null) //api results
-        {
+        // if (result is not null) //api results
+        // {
             unit.IsOnWialon = false;
             unit.WStatus = null;
             unit.WUnitId = null;
             unit.AddDomainEvent(new TrackingUnitUpdatedEvent(unit));
             return true;
-        }
-        else
-            return false;
+        // }
+        // else
+        //     return false;
     }
     private async Task<bool> UpdateOnWialon(TrackingUnit unit)
     {
 
-        var result = _wialonService.UpdateUnitDeviceTypeUniqueId((int)unit.WUnitId, 1 ,unit.SNo);
+       //var result = _wialonService.UpdateUnitDeviceTypeUniqueId((int)unit.WUnitId, 1 ,unit.SNo);
 
-        result = _wialonService.UpdateUnitPhoneNumber((int)unit.WUnitId, unit.SimCard.SimCardNo);
+       // result = _wialonService.UpdateUnitPhoneNumber((int)unit.WUnitId, unit.SimCard.SimCardNo);
 
-        if (result is not null) //api results
-        {
+        // if (result is not null) //api results
+        // {
             //Database Updated here
             return true;
-        }
-        else
-            return false;
+        // }
+        // else
+        //     return false;
     }
 
 }

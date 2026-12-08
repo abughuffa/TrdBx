@@ -1,7 +1,8 @@
 ﻿using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
-using CleanArchitecture.Blazor.Application.Features.Common;
 using CleanArchitecture.Blazor.Domain.Enums;
 using System.ComponentModel.DataAnnotations;
+using CleanArchitecture.Blazor.Application.TrdBx.Services;
+using CleanArchitecture.Blazor.Application.Common.Services;
 namespace CleanArchitecture.Blazor.Application.Features.TrackingUnits.Commands.DailyTasks.RecoverSim;
 
 public class RecoverSimCommand : ICacheInvalidatorRequest<Result<int>>
@@ -27,25 +28,18 @@ public class RecoverSimCommand : ICacheInvalidatorRequest<Result<int>>
     //}
 }
 
-public class RecoverSimCommandHandler :PriceSharedLogic, IRequestHandler<RecoverSimCommand, Result<int>>
+public class RecoverSimCommandHandler : IRequestHandler<RecoverSimCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<ReassignTrackingUnitOwnerCommandHandler> _localizer;
-    //public ReassignTrackingUnitOwnerCommandHandler(IApplicationDbContextFactory dbContextFactory,
-    //                                     IStringLocalizer<ReassignTrackingUnitOwnerCommandHandler> localizer)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //}
-
-    private readonly IApplicationDbContextFactory _dbContextFactory;
+        private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public RecoverSimCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
     public async ValueTask<Result<int>> Handle(RecoverSimCommand request, CancellationToken cancellationToken)
     {
@@ -71,7 +65,7 @@ public class RecoverSimCommandHandler :PriceSharedLogic, IRequestHandler<Recover
         sim.AddDomainEvent(new SimCardUpdatedEvent(sim));
 
         //*****************************
-        var serviceNo = await GenSerialNo(context, "ServiceLog", request.TsDate);
+        var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
 
         var serviceLog = new ServiceLog()
         {

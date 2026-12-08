@@ -15,38 +15,20 @@ public class ReassignTrackingUnitOwnerCommand : ICacheInvalidatorRequest<Result<
     public string CacheKey => TrackingUnitCacheKey.GetAllCacheKey;
      public IEnumerable<string> Tags => TrackingUnitCacheKey.Tags;
 
-    //private class Mapping : Profile
-    //{
-    //    public Mapping()
-    //    {
-    //        CreateMap<TrackingUnitDto, ReassignTrackingUnitOwnerCommand>(MemberList.None)
-
-    //            //.ForMember(dest => dest.Id, opt => opt.Ignore())
-    //            //.ForMember(dest => dest.CustomerId, opt => opt.Ignore())
-    //            .ForMember(dest => dest.ApplyChangesOnWialon, opt => opt.Ignore());
-    //    }
-    //}
 }
 
 public class ReassignTrackingUnitOwnerCommandHandler : IRequestHandler<ReassignTrackingUnitOwnerCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<ReassignTrackingUnitOwnerCommandHandler> _localizer;
-    //public ReassignTrackingUnitOwnerCommandHandler(IApplicationDbContextFactory dbContextFactory,
-    //                                     IStringLocalizer<ReassignTrackingUnitOwnerCommandHandler> localizer)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //}
-
-    private readonly IApplicationDbContextFactory _dbContextFactory;
+     private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public ReassignTrackingUnitOwnerCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
     public async ValueTask<Result<int>> Handle(ReassignTrackingUnitOwnerCommand request, CancellationToken cancellationToken)
     {

@@ -106,8 +106,6 @@
                     <MudMenu Icon="@Icons.Material.Filled.Edit" Variant="Variant.Filled" Size="Size.Small"
                              Dense="true"
                              EndIcon="@Icons.Material.Filled.KeyboardArrowDown" IconColor="Color.Info" AnchorOrigin="Origin.CenterLeft">
-
-                        }
                         @if (_accessRights.Delete)
                         {
                             <MudMenuItem OnClick="@(()=>OnDelete(context.Item))">@AppStrings.Delete</MudMenuItem>
@@ -138,11 +136,11 @@
                        
                         @if (_accessRights.Accept)
                         {
-                            <MudMenuItem Disabled="!(context.Item.TicketStatus == TicketStatus.Opened)" OnClick="@(() => OnAccept(context.Item))">"@L["Approve"]"</MudMenuItem>
+                            <MudMenuItem Disabled="!(context.Item.TicketStatus == TicketStatus.Opened)" OnClick="@(() => OnAccept(context.Item))">"@L["Accept"]"</MudMenuItem>
                         }
                         @if (_accessRights.Reject)
                         {
-                            <MudMenuItem Disabled="!(context.Item.TicketStatus == TicketStatus.Opened)" OnClick="@(() => OnReject(context.Item))">"@L["Reject"]"</MudMenuItem>
+                            <MudMenuItem Disabled="!(context.Item.TicketStatus == TicketStatus.Accepted)" OnClick="@(() => OnReject(context.Item))">"@L["Reject"]"</MudMenuItem>
                         }
                         @if (_accessRights.UnReject)
                         {

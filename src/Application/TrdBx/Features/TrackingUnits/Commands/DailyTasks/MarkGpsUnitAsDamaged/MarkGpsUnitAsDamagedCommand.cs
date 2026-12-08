@@ -1,7 +1,7 @@
 ﻿using CleanArchitecture.Blazor.Application.Features.TrackingUnits.Caching;
 using CleanArchitecture.Blazor.Domain.Enums;
-using CleanArchitecture.Blazor.Application.Features.Common;
 using System.ComponentModel.DataAnnotations;
+using CleanArchitecture.Blazor.Application.Common.Services;
 namespace CleanArchitecture.Blazor.Application.Features.TrackingUnits.Commands.DailyTasks.MarkTrackingUnitAsDamaged;
 
 public class MarkTrackingUnitAsDamagedCommand : ICacheInvalidatorRequest<Result<int>>
@@ -24,25 +24,18 @@ public class MarkTrackingUnitAsDamagedCommand : ICacheInvalidatorRequest<Result<
 
 }
 
-public class MarkTrackingUnitAsDamagedCommandHandler :SerialForSharedLogic ,  IRequestHandler<MarkTrackingUnitAsDamagedCommand, Result<int>>
+public class MarkTrackingUnitAsDamagedCommandHandler : IRequestHandler<MarkTrackingUnitAsDamagedCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<MarkTrackingUnitAsDamagedCommandHandler> _localizer;
-    //public MarkTrackingUnitAsDamagedCommandHandler(IApplicationDbContextFactory dbContextFactory,
-    //                                     IStringLocalizer<MarkTrackingUnitAsDamagedCommandHandler> localizer)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //}
-
     private readonly IApplicationDbContextFactory _dbContextFactory;
+    private readonly ISubscriptionServices _subscriptionServices;
     private readonly IWialonService _wialonService;
 
     public MarkTrackingUnitAsDamagedCommandHandler(
-       IApplicationDbContextFactory dbContextFactory,IWialonService wialonService)
+       IApplicationDbContextFactory dbContextFactory, IWialonService wialonService, ISubscriptionServices subscriptionServices)
     {
        _dbContextFactory = dbContextFactory;
        _wialonService = wialonService;
+       _subscriptionServices = subscriptionServices;
     }
     public async ValueTask<Result<int>> Handle(MarkTrackingUnitAsDamagedCommand request, CancellationToken cancellationToken)
     {
@@ -55,7 +48,9 @@ public class MarkTrackingUnitAsDamagedCommandHandler :SerialForSharedLogic ,  IR
             return await Result<int>.FailureAsync("Tracking Unit status should be Recovered or used to procced");
         }
 
-        var serviceNo = await GenSerialNo(context, "ServiceLog", request.TsDate);
+
+        var serviceNo = await _subscriptionServices.GetSerialNumberAsync(context, SerialFor.ServiceLog, request.TsDate);
+
 
         var serviceLog = new ServiceLog()
         {
@@ -89,10 +84,6 @@ public class MarkTrackingUnitAsDamagedCommandHandler :SerialForSharedLogic ,  IR
             return await Result<int>.SuccessAsync(unit.Id);
         else
             return await Result<int>.FailureAsync("MarkTrackingUnitAsDamaged Faild!");
-
-
-
-
     }
 }
 
