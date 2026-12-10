@@ -24,5 +24,6 @@ jobs:
     - name: Restore dependencies
       run: dotnet restore CleanArchitecture.Blazor.slnx
     - name: Build
-      run: 
+      run: dotnet build CleanArchitecture.Blazor.slnx --configuration Debug --no-restore
+
    
