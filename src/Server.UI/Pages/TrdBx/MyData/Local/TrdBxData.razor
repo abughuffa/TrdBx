@@ -12,7 +12,6 @@
 @using CleanArchitecture.Blazor.Application.TrdBx.Features.MyData.Local.TrdBxData.Commands.Delete
 @using CleanArchitecture.Blazor.Application.TrdBx.Features.MyData.Local.TrdBxData.Commands.Import
 @using CleanArchitecture.Blazor.Application.TrdBx.Features.MyData.Local.TrdBxData.DTOs
-@* @using CleanArchitecture.Blazor.Application.TrdBx.Features.MyData.Local.TrdBxData.Queries.Export *@
 @using CleanArchitecture.Blazor.Application.TrdBx.Features.MyData.Local.TrdBxData.Queries.GetDataCounts
 @using MudBlazor.Utilities
 @inject IStringLocalizer<TrdBxData> L
@@ -91,7 +90,7 @@
                             </MudStack>
                         <MudStack Row Justify="Justify.SpaceBetween">
                                 <MudText Typo="Typo.h4">@_dataCount.SProviders</MudText>
-                                <MudFileUpload T="IBrowserFile" FilesChanged="OnSPackagesImport" Accept=".xlsx">
+                                <MudFileUpload T="IBrowserFile" FilesChanged="OnSProvidersImport" Accept=".xlsx">
                                     <CustomContent>
                                         <MudLoadingButton Class="pa-0 ma-0"
                                                           Style="font-weight:400;text-transform:none;"
@@ -127,7 +126,7 @@
                                                               Variant="Variant.Text"
                                                               Color="Color.Success"
                                                               StartIcon="@Icons.Material.Filled.Upload"
-                                                              Loading="@_unitModelsUploading">
+                                                              Loading="@_spackagesUploading">
                                                 @AppStrings.Import
                                             </MudLoadingButton>
                                         </CustomContent>
@@ -355,7 +354,7 @@
 
     private bool _loading;
     private bool _deleting = false;
-    private bool _exporting = false;
+    @* private bool _exporting = false; *@
     private bool _uploading = false;
 
     private bool _unitModelsUploading = false;
@@ -369,7 +368,7 @@
 
     private bool _servicelogsUploading = false;
     private bool _subscriptionsUploading = false;
-    private bool _wialontasksUploading = false;
+    //private bool _wialontasksUploading = false;
 
 
   protected override async Task OnInitializedAsync()
@@ -678,7 +677,7 @@
         }
         _subscriptionsUploading = false;
     }
-    private async Task OnWialonTasksImport(IBrowserFile file)
+    @* private async Task OnWialonTasksImport(IBrowserFile file)
     {
         _wialontasksUploading = true;
         var stream = new MemoryStream();
@@ -698,7 +697,7 @@
             }
         }
         _wialontasksUploading = false;
-    }
+    } *@
 
 
 

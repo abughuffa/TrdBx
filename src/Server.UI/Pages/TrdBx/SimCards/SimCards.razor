@@ -14,7 +14,6 @@
 
 @inject IStringLocalizer<SimCards> L
 @inject BlazorDownloadFileService BlazorDownloadFileService
-
 @attribute [Authorize(Policy = Permissions.SimCards.View)]
 
 <PageTitle>@Title</PageTitle>
@@ -32,72 +31,62 @@
              @bind-SelectedItems="_selectedItems"
              Hover="true" @ref="_table">
 
-    <ToolBarContent>
-        <MudStack Row Spacing="0" Class="flex-grow-1" Justify="Justify.SpaceBetween">
-            <MudStack Row AlignItems="AlignItems.Start">
-                <MudIcon Icon="@Icons.Material.Filled.Window" Size="Size.Large" />
-                <MudStack Spacing="0">
-                    <MudText Typo="Typo.subtitle2" Class="mb-2">@Title</MudText>
-                    <MudEnumSelect Style="min-width:120px" TEnum="SimCardListView" ValueChanged="OnChangedListView" Value="Query.ListView" Dense="true" Label="@AppStrings.ListView">
-                    </MudEnumSelect>
+            <ToolBarContent>
+                <MudStack Row Spacing="0" Class="flex-grow-1" Justify="Justify.SpaceBetween">
+                    <MudStack Row AlignItems="AlignItems.Start">
+                        <MudIcon Icon="@Icons.Material.Filled.Window" Size="Size.Large" />
+                        <MudStack Spacing="0">
+                        <MudText Typo="Typo.subtitle2" Class="mb-2">@Title</MudText>
+                        <MudEnumSelect Style="min-width:120px" TEnum="SimCardListView" ValueChanged="OnChangedListView" Value="Query.ListView" Dense="true" Label="@AppStrings.ListView">
+                        </MudEnumSelect>
+                    </MudStack>
                 </MudStack>
-            </MudStack>
-            <MudStack Spacing="0" AlignItems="AlignItems.End">
-                <MudToolBar Dense WrapContent="true" Class="py-1 px-0">
-                    <MudButton Disabled="@_loading"
-                               OnClick="@(() => OnRefresh())"
-                               StartIcon="@Icons.Material.Outlined.Refresh">
-                        @AppStrings.Refresh
-                    </MudButton>
-                    @if (_accessRights.Create)
-                    {
-                        <MudButton StartIcon="@Icons.Material.Outlined.Add"
-                                   OnClick="OnCreate">
-                            @AppStrings.New
-                        </MudButton>
-                    }
-                    <MudMenu TransformOrigin="Origin.BottomRight" AnchorOrigin="Origin.BottomRight" EndIcon="@Icons.Material.Filled.MoreVert" Label="@AppStrings.More">
 
-                        @if (_accessRights.Delete)
-                        {
-                            <MudMenuItem Disabled="@(!(_selectedItems.Count > 0))"
-                                         OnClick="OnDeleteChecked">
-                                @AppStrings.Delete
-                            </MudMenuItem>
-                        }
-                        @if (_accessRights.Export)
-                        {
-                            <MudMenuItem Disabled="@_exporting"
-                                         OnClick="OnExport">
-                                @AppStrings.Export
-                            </MudMenuItem>
-                        }
-                        @if (_accessRights.Import)
-                        {
-                            <MudMenuItem>
-                                <MudFileUpload T="IBrowserFile" FilesChanged="OnImportData" Accept=".xlsx">
-                                    <CustomContent>
-                                        <MudLoadingButton Class="pa-0 ma-0" Style="font-weight:400;text-transform:none;"
-                                                          Variant="Variant.Text"
-                                                          Loading="@_uploading">
-                                            @AppStrings.Import
-                                        </MudLoadingButton>
-                                    </CustomContent>
-                                </MudFileUpload>
-                            </MudMenuItem>
-                        }
-                    </MudMenu>
-                </MudToolBar>
-                <MudStack Row Spacing="1">
+                <MudStack Spacing="0" AlignItems="AlignItems.End">
+                    <MudToolBar Dense WrapContent="true" Class="py-1 px-0">
+                            <MudButton Disabled="@_loading" OnClick="@(() => OnRefresh())" StartIcon="@Icons.Material.Outlined.Refresh"> @AppStrings.Refresh
+                            </MudButton>
+                                @if (_accessRights.Create)
+                                    {
+                                        <MudButton StartIcon="@Icons.Material.Outlined.Add" OnClick="OnCreate"> @AppStrings.New
+                                        </MudButton>
+                                    }
+                                @if (_accessRights.Import)
+                                    {
+                                            <MudFileUpload T="IBrowserFile" FilesChanged="OnImportData" Accept=".xlsx">
+                                                <CustomContent>
+                                                    <MudLoadingButton Class="pa-0 ma-0" Style="font-weight:400;text-transform:none;"
+                                                        OnClick="@context.OpenFilePickerAsync" Variant="Variant.Text" Disabled="@_uploading"> 
+                                                        @AppStrings.Import
+                                                    </MudLoadingButton>
+                                                </CustomContent>
+                                                <SelectedTemplate></SelectedTemplate>
+                                            </MudFileUpload>
+                                    }
+                                @if (_accessRights.Export)
+                                    {
+                                        <MudButton Disabled="@_exporting"
+                                        OnClick="OnExport"> @AppStrings.Export
+                                        </MudButton>
+                                    }
+                                <MudMenu TransformOrigin="Origin.BottomRight" AnchorOrigin="Origin.BottomRight" EndIcon="@Icons.Material.Filled.MoreVert" Label="@AppStrings.More">
+                                @if (_accessRights.Delete)
+                                    {
+                                        <MudMenuItem Disabled="@(!(_selectedItems.Count > 0))" OnClick="OnDeleteChecked">
+                                                                @AppStrings.Delete
+                                        </MudMenuItem>
+                                    }
+                            </MudMenu>
+                        </MudToolBar>
+                            <MudStack Row Spacing="1">
+                                <MudTextField T="string" ValueChanged="@(s => OnSearch(s))" Value="@Query.Keyword" Placeholder="@AppStrings.Search" Adornment="Adornment.End"
+                                    AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Small">
+                                </MudTextField>
+                            </MudStack>
+                    </MudStack>
+                </MudStack>                        
+            </ToolBarContent>
 
-                        <MudTextField T="string" ValueChanged="@(s => OnSearch(s))" Value="@Query.Keyword" Placeholder="@AppStrings.Search" Adornment="Adornment.End"
-                                      AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Small">
-                        </MudTextField>
-
-                </MudStack>
-            </MudStack>
-        </MudStack>
-    </ToolBarContent>
     <Columns>
         <SelectColumn ShowInFooter="false"></SelectColumn>
         <TemplateColumn HeaderStyle="width:60px" Title="@AppStrings.Actions" Sortable="false">
@@ -110,8 +99,7 @@
                         @if (_accessRights.Edit)
                         {
                             <MudMenuItem OnClick="@(()=>OnEdit(context.Item))">@AppStrings.Edit</MudMenuItem>
-                        }
-                        
+                        }    
                         @if (_accessRights.Edit)
                         {
                             <MudMenuItem Disabled="(!((context.Item.SStatus == SStatus.Recovered) || (context.Item.SStatus == SStatus.Lost)))"
@@ -136,22 +124,12 @@
                 }
             </CellTemplate>
         </TemplateColumn>
-        @*TODO: Define the fields that should be displayed in data table*@
-        @*                 <PropertyColumn Property="x => x.Name" Title="@L[_currentDto.GetMemberDisplayName(x=>x.SimCardNo)]"> 
-   <CellTemplate>
-      <div class="d-flex flex-column">
-        <MudText Typo="Typo.body1">@context.Item.Name</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">@context.Item.Description</MudText>
-     </div>
-    </CellTemplate>
-</PropertyColumn> *@
-        <PropertyColumn Property="x => x.SimCardNo" Title="@L[_currentDto.GetMemberDisplayName(x=>x.SimCardNo)]" />
-<PropertyColumn Property="x => x.ICCID" Title="@L[_currentDto.GetMemberDisplayName(x=>x.ICCID)]" />
-@* <PropertyColumn Property="x => x.SPackageId" Title="@L[_currentDto.GetMemberDisplayName(x=>x.SPackageId)]" /> *@
-<PropertyColumn Property="x => x.SPackage" Title="@L[_currentDto.GetMemberDisplayName(x => x.SPackage)]" />
-<PropertyColumn Property="x => x.SStatus" Title="@L[_currentDto.GetMemberDisplayName(x=>x.SStatus)]" />
-<PropertyColumn Property="x => x.ExDate" Format="yyyy-MM-dd" Title="@L[_currentDto.GetMemberDisplayName(x=>x.ExDate)]" />
-        <PropertyColumn Property="x => x.IsOwned" Title="@L[_currentDto.GetMemberDisplayName(x => x.IsOwned)]" />
+            <PropertyColumn Property="x => x.SimCardNo" Title="@L[_currentDto.GetMemberDisplayName(x=>x.SimCardNo)]" />
+            <PropertyColumn Property="x => x.ICCID" Title="@L[_currentDto.GetMemberDisplayName(x=>x.ICCID)]" />
+            <PropertyColumn Property="x => x.SPackage" Title="@L[_currentDto.GetMemberDisplayName(x => x.SPackage)]" />
+            <PropertyColumn Property="x => x.SStatus" Title="@L[_currentDto.GetMemberDisplayName(x=>x.SStatus)]" />
+            <PropertyColumn Property="x => x.ExDate" Format="yyyy-MM-dd" Title="@L[_currentDto.GetMemberDisplayName(x=>x.ExDate)]" />
+            <PropertyColumn Property="x => x.IsOwned" Title="@L[_currentDto.GetMemberDisplayName(x => x.IsOwned)]" />
 
     </Columns>
     <NoRecordsContent>
@@ -180,13 +158,11 @@
     private bool _uploading;
     private bool _exporting;
     private SimCardsWithPaginationQuery Query { get; set; } = new();
-
-
-
-  protected override async Task OnInitializedAsync()
+    protected override async Task OnInitializedAsync()
     {
         Title =L[_currentDto.GetClassDescription()];
         _accessRights = await PermissionService.GetAccessRightsAsync<SimCardsAccessRights>();
+
     }
     private async Task<GridData<SimCardDto>> ServerReload(GridState<SimCardDto> state, CancellationToken cancellationToken)
     {
@@ -207,8 +183,7 @@
             _loading = false;
         }
     }
-
-  private async Task OnRefresh()
+    private async Task OnRefresh()
     {
         await AppCache.RemoveByTagsAsync(SimCardCacheKey.Tags);
         _selectedItems = new HashSet<SimCardDto>();
@@ -221,21 +196,16 @@
         Query.Keyword = text;
         await _table.ReloadServerData();
     }
-
     private async Task OnChangedListView(SimCardListView listview)
     {
         Query.ListView = listview;
         await _table.ReloadServerData();
     }
-
-
     private Task OnView(SimCardDto dto)
     {
         Navigation.NavigateTo($"/pages/TrdBx/SimCards/{dto.Id}/view?returnUrl={Uri.EscapeDataString(Navigation.Uri)}");
         return Task.CompletedTask;
     }
-
-
     private async Task OnSetAsUsed(SimCardDto dto)
     {
 
@@ -256,13 +226,6 @@
             Snackbar.Add(result.ErrorMessage, MudBlazor.Severity.Error);
         }
     }
-
-
-
-
-
-
-
     private Task OnCreate()
     {
          var command = new CreateSimCardCommand();
@@ -369,26 +332,35 @@
 		}
     }
 
+
     private async Task OnImportData(IBrowserFile file)
     {
         _uploading = true;
-        var stream = new MemoryStream();
-        await file.OpenReadStream().CopyToAsync(stream);
-        var command = new ImportSimCardsCommand(file.Name, stream.ToArray());
-        var result = await Mediator.Send(command);
-        if (result.Succeeded)
-        {
-            await _table.ReloadServerData();
-            Snackbar.Add($"{AppStrings.ImportSuccess}", Severity.Info);
+        try
+		{
+           using var fileStream = file.OpenReadStream();
+		   using var stream = new MemoryStream();
+		   await fileStream.CopyToAsync(stream);
+           var command = new ImportSimCardsCommand(file.Name, stream.ToArray());
+           var result = await Mediator.Send(command);
+           await result.MatchAsync(
+               async data =>
+               {
+                   await _table.ReloadServerData();
+                   Snackbar.Add($"{AppStrings.ImportSuccess}", MudBlazor.Severity.Info);
+               }, errors =>
+               {
+                   Snackbar.Add($"{errors}", MudBlazor.Severity.Error);
+                   return Task.CompletedTask;
+               });
         }
-        else
-        {
-            foreach (var msg in result.Errors)
-            {
-                Snackbar.Add($"{msg}", Severity.Error);
-            }
-        }
-        _uploading = false;
+		catch (Exception ex)
+		{
+			Snackbar.Add($"Import failed: {ex.Message}", MudBlazor.Severity.Error);
+		}
+		finally
+		{
+			_uploading = false;
+		}
     }
-
 }

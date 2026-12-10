@@ -2,16 +2,10 @@
 using CleanArchitecture.Blazor.Application.TrdBx.Features.MyData.Online.LibyanaSimCards.Caching;
 using CleanArchitecture.Blazor.Application.TrdBx.Features.MyData.Online.LibyanaSimCards.DTOs;
 using CleanArchitecture.Blazor.Application.TrdBx.Features.MyData.Online.LibyanaSimCards.Specifications;
-using CleanArchitecture.Blazor.Domain.Entities;
 
 namespace CleanArchitecture.Blazor.Application.TrdBx.Features.MyData.Online.LibyanaSimCards.Queries.Pagination;
 
-
-
-
-
-
-public class LibyanaSimCardsWithPaginationQuery : LibyanaSimCardAdvancedFilter, ICacheableRequest<PaginatedData<LibyanaSimCardDto>?>
+public class LibyanaSimCardsWithPaginationQuery : LibyanaSimCardAdvancedFilter, ICacheableRequest<PaginatedData<LibyanaSimCardDto>>
 {
     public IEnumerable<string>? Tags => LibyanaSimCardCacheKey.Tags;
     public LibyanaSimCardAdvancedSpecification Specification => new(this);
@@ -42,12 +36,6 @@ public class LibyanaSimCardsWithPaginationQueryHandler :
         {
             case LibyanaSimCardListView.All:
                 {
-                    //var data = await _context.LibyanaSimCards.OrderBy($"{request.OrderBy} {request.SortDirection}")
-                    //                               .ProjectToPaginatedDataAsync<LibyanaSimCard, LibyanaSimCardDto>(request.Specification,
-                    //                                request.PageNumber,
-                    //                                request.PageSize,
-                    //                                _mapper.ConfigurationProvider,
-                    //                                cancellationToken);
                     var data = await _context.LibyanaSimCards.OrderBy($"{request.OrderBy} {request.SortDirection}")
                                    .ProjectToPaginatedDataAsync<LibyanaSimCard, LibyanaSimCardDto>(request.Specification, request.PageNumber, request.PageSize, _typeAdapterConfig, cancellationToken);
                     return data;
@@ -56,13 +44,6 @@ public class LibyanaSimCardsWithPaginationQueryHandler :
                 {
                     var tSimCards = await _context.TrackingUnits.Select(o => o.SimCard.SimCardNo).ToListAsync(cancellationToken);
 
-                    //var data = await _context.LibyanaSimCards.Where(o => !tSimCards.Contains(o.SimCardNo))
-                    //                            .OrderBy($"{request.OrderBy} {request.SortDirection}")
-                    //                              .ProjectToPaginatedDataAsync<LibyanaSimCard, LibyanaSimCardDto>(request.Specification,
-                    //                                request.PageNumber,
-                    //                                request.PageSize,
-                    //                                _mapper.ConfigurationProvider,
-                    //                                cancellationToken);
                     var data = await _context.LibyanaSimCards.Where(o => !tSimCards.Contains(o.SimCardNo))
                         .OrderBy($"{request.OrderBy} {request.SortDirection}")
                .ProjectToPaginatedDataAsync<LibyanaSimCard, LibyanaSimCardDto>(request.Specification, request.PageNumber, request.PageSize, _typeAdapterConfig, cancellationToken);
@@ -73,13 +54,6 @@ public class LibyanaSimCardsWithPaginationQueryHandler :
                 {
                     var wSimCards = await _context.WialonUnits.Select(o => o.SimCardNo).ToListAsync(cancellationToken);
 
-                    //var data = await _context.LibyanaSimCards.Where(o => !wSimCards.Contains(o.SimCardNo))
-                    //                           .OrderBy($"{request.OrderBy} {request.SortDirection}")
-                    //                             .ProjectToPaginatedDataAsync<LibyanaSimCard, LibyanaSimCardDto>(request.Specification,
-                    //                                request.PageNumber,
-                    //                                request.PageSize,
-                    //                                _mapper.ConfigurationProvider,
-                    //                                cancellationToken);
                     var data = await _context.LibyanaSimCards.Where(o => !wSimCards.Contains(o.SimCardNo))
                         .OrderBy($"{request.OrderBy} {request.SortDirection}")
                .ProjectToPaginatedDataAsync<LibyanaSimCard, LibyanaSimCardDto>(request.Specification, request.PageNumber, request.PageSize, _typeAdapterConfig, cancellationToken);

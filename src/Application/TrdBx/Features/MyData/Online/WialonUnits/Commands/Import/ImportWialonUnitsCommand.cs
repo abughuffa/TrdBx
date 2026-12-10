@@ -7,10 +7,19 @@ namespace CleanArchitecture.Blazor.Application.TrdBx.Features.MyData.Online.Wial
 
 public class ImportWialonUnitsCommand : ICacheInvalidatorRequest<Result<int>>
 {
+    // public string FileName { get; set; }
+    // public byte[] Data { get; set; }
+    // public string CacheKey => WialonUnitCacheKey.GetAllCacheKey;
+    // public IEnumerable<string> Tags => WialonUnitCacheKey.Tags;
+    // public ImportWialonUnitsCommand(string fileName, byte[] data)
+    // {
+    //     FileName = fileName;
+    //     Data = data;
+    // }
     public string FileName { get; set; }
     public byte[] Data { get; set; }
-    public string CacheKey => WialonUnitCacheKey.GetAllCacheKey;
-    public IEnumerable<string> Tags => WialonUnitCacheKey.Tags;
+
+     public IEnumerable<string> Tags => WialonUnitCacheKey.Tags;
     public ImportWialonUnitsCommand(string fileName, byte[] data)
     {
         FileName = fileName;
@@ -26,23 +35,6 @@ public class ImportWialonUnitsCommandHandler :
              IRequestHandler<CreateWialonUnitsTemplateCommand, Result<byte[]>>,
              IRequestHandler<ImportWialonUnitsCommand, Result<int>>
 {
-    //private readonly IApplicationDbContextFactory _dbContextFactory;
-    //private readonly IStringLocalizer<ImportWialonUnitsCommandHandler> _localizer;
-    //private readonly IExcelService _excelService;
-    //private readonly WialonUnitDto _dto = new();
-    //private readonly IMapper _mapper;
-    //public ImportWialonUnitsCommandHandler(
-    //    IApplicationDbContextFactory dbContextFactory,
-    //    IMapper mapper,
-    //    IExcelService excelService,
-    //    IStringLocalizer<ImportWialonUnitsCommandHandler> localizer)
-    //{
-    //    _dbContextFactory = dbContextFactory;
-    //    _localizer = localizer;
-    //    _excelService = excelService;
-    //    _mapper = mapper;
-    //}
-
         private readonly IApplicationDbContextFactory _dbContextFactory;
         private readonly IStringLocalizer<ImportWialonUnitsCommandHandler> _localizer;
         private readonly IExcelService _excelService;
@@ -67,21 +59,18 @@ public class ImportWialonUnitsCommandHandler :
 
         var result = await _excelService.ImportAsync(request.Data, mappers: new Dictionary<string, Func<DataRow, WialonUnitDto, object?>>
 
-    //        [Description("Null")] Null = 0,
-    //[Description("Active")] Active = 1,
-    //[Description("Inactive")] Inactive = 2,
-    //[Description("All")] All = 999,
+
 
 
          {
-            { _localizer[_dto.GetMemberDisplayName(x=>x.UnitName)], (row, item) => item.UnitName = row[_localizer[_dto.GetMemberDisplayName(x=>x.UnitName)]].ToString() },
-                { _localizer[_dto.GetMemberDisplayName(x=>x.Account)], (row, item) => item.Account = row[_localizer[_dto.GetMemberDisplayName(x=>x.Account)]].ToString() },
-                { _localizer[_dto.GetMemberDisplayName(x=>x.UnitSNo)], (row, item) => item.UnitSNo = row[_localizer[_dto.GetMemberDisplayName(x=>x.UnitSNo)]].ToString() },
-                { _localizer[_dto.GetMemberDisplayName(x=>x.SimCardNo)], (row, item) => item.SimCardNo = row[_localizer[_dto.GetMemberDisplayName(x=>x.SimCardNo)]].ToString().StartsWith("+218") ? row[_localizer[_dto.GetMemberDisplayName(x=>x.SimCardNo)]].ToString().Substring(4) : row[_localizer[_dto.GetMemberDisplayName(x=>x.SimCardNo)]].ToString() },
+            { _localizer[_dto.GetMemberDisplayName(x=>x.UnitName)], (row, item) => item.UnitName = row["Name"].ToString() },
+                { _localizer[_dto.GetMemberDisplayName(x=>x.Account)], (row, item) => item.Account = row["Account"].ToString() },
+                { _localizer[_dto.GetMemberDisplayName(x=>x.UnitSNo)], (row, item) => item.UnitSNo = row["UID"].ToString() },
+                { _localizer[_dto.GetMemberDisplayName(x=>x.SimCardNo)], (row, item) => item.SimCardNo = row["Phone"].ToString().StartsWith("+218") ? row["Phone"].ToString().Substring(4) : row[_localizer["Phone"]].ToString() },
                // { _localizer[_dto.GetMemberDisplayName(x=>x.Deactivation)], (row, item) => item.Deactivation = string.IsNullOrEmpty(row[_localizer[_dto.GetMemberDisplayName(x=>x.Deactivation)]].ToString()) ? null : DateTime.Parse(row[_localizer[_dto.GetMemberDisplayName(x=>x.Deactivation)]].ToString())  },
                // { _localizer[_dto.GetMemberDisplayName(x=>x.StatusOnWialon)], (row, item) => item.StatusOnWialon = string.IsNullOrEmpty(row[_localizer[_dto.GetMemberDisplayName(x=>x.Deactivation)]].ToString()) ? "Active" : "Inactive"  }
-                { _localizer[_dto.GetMemberDisplayName(x=>x.Deactivation)], (row, item) => item.Deactivation = string.IsNullOrEmpty(row[_localizer[_dto.GetMemberDisplayName(x=>x.Deactivation)]].ToString()) ? null : DateTime.Parse(row[_localizer[_dto.GetMemberDisplayName(x=>x.Deactivation)]].ToString())  },
-                { _localizer[_dto.GetMemberDisplayName(x=>x.StatusOnWialon)], (row, item) => item.StatusOnWialon = string.IsNullOrEmpty(row[_localizer[_dto.GetMemberDisplayName(x=>x.Deactivation)]].ToString()) ? WStatus.Active : WStatus.Inactive  }
+                { _localizer[_dto.GetMemberDisplayName(x=>x.Deactivation)], (row, item) => item.Deactivation = string.IsNullOrEmpty(row["Deactivation"].ToString()) ? null : DateTime.Parse(row["Deactivation"].ToString())  },
+                { _localizer[_dto.GetMemberDisplayName(x=>x.StatusOnWialon)], (row, item) => item.StatusOnWialon = string.IsNullOrEmpty(row["Deactivation"].ToString()) ? WStatus.Active : WStatus.Inactive  }
             }, _localizer[_dto.GetClassDescription()]);
 
 

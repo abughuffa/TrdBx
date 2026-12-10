@@ -30,9 +30,9 @@ public class TrackingUnitModel : BaseEntity
     
     // Navigation Properties
     
-    public  List<SmsConfigTemplate> SmsConfigTemplates { get; set; } = null;
-    public  List<TrackingUnit> TrackingUnits { get; set; } = null;
-    public  List<CusPrice> CusPrices { get; set; } = null;
+    public  List<SmsConfigTemplate> SmsConfigTemplates { get; set; } = new();
+    public  List<TrackingUnit> TrackingUnits { get; set; } = new();
+    public  List<CusPrice> CusPrices { get; set; } = new();
 }
 
 
@@ -60,9 +60,9 @@ public class TrackingUnit : BaseAuditableEntity
     public  SimCard? SimCard { get; set; }
     public  Customer? Customer { get; set; }
     public  TrackedAsset? TrackedAsset { get; set; }
-    public  List<Subscription> Subscriptions { get; set; } = null;
-    public  List<WialonTask> WialonTasks { get; set; } = null;
-    public  List<Ticket> Tickets { get; set; } = null;
+    public  List<Subscription> Subscriptions { get; set; } = new();
+    public  List<WialonTask> WialonTasks { get; set; } = new();
+    public  List<Ticket> Tickets { get; set; } = new();
 }
 
 #endregion
@@ -89,11 +89,11 @@ public class Customer : BaseAuditableEntity
     
     // Navigation Properties
     public  Customer? Parent { get; set; }
-    public  List<Customer> Children { get; set; } = null;
-    public  List<Invoice> Invoices { get; set; } = null;
-    public  List<CusPrice> CusPrices { get; set; } = null;
-    public  List<ServiceLog> ServiceLogs { get; set; } = null;
-    public  List<TrackingUnit> TrackingUnits { get; set; } = null;
+    public  List<Customer> Children { get; set; } = new();
+    public  List<Invoice> Invoices { get; set; } = new();
+    public  List<CusPrice> CusPrices { get; set; } = new();
+    public  List<ServiceLog> ServiceLogs { get; set; } = new();
+    public  List<TrackingUnit> TrackingUnits { get; set; } = new();
 }
 
 public class CusPrice : BaseAuditableEntity
@@ -105,8 +105,8 @@ public class CusPrice : BaseAuditableEntity
     public decimal Price { get; set; } = 0.0m;
     
     // Navigation Properties
-    public  Customer? Customer { get; set; } =null;
-    public  TrackingUnitModel? TrackingUnitModel { get; set; } =null;
+    public  Customer? Customer { get; set; } =default;
+    public  TrackingUnitModel? TrackingUnitModel { get; set; } =default;
 }
 
 #endregion
@@ -118,7 +118,7 @@ public class SProvider : BaseEntity
     public string Name { get; set; } = string.Empty;
     
     // Navigation Properties
-    public  List<SPackage> SPackages { get; set; } = null;
+    public  List<SPackage> SPackages { get; set; } = new();
 }
 
 
@@ -127,11 +127,11 @@ public class SPackage : BaseEntity
 {
     public string Name { get; set; } = string.Empty;
     public int SProviderId { get; set; }
-    public int? OldId { get; set; } = null;
+    public int? OldId { get; set; } = default;
     
     // Navigation Properties
-    public  SProvider? SProvider { get; set; } =null;
-    public  List<SimCard> SimCards { get; set; } = null;
+    public  SProvider? SProvider { get; set; } 
+    public  List<SimCard> SimCards { get; set; } = new();
 }
 
 
@@ -146,15 +146,15 @@ public class SimCard : BaseAuditableEntity
     public int? OldId { get; set; }
     
     // Navigation Properties
-    public  SPackage? SPackage { get; set; }=null;
-    public  TrackingUnit? TrackingUnit { get; set; }=null;
+    public  SPackage? SPackage { get; set; }=default;
+    public  TrackingUnit? TrackingUnit { get; set; }=default;
 }
 
 public class SmsMessage : BaseAuditableEntity
 {
-    public string   To           { get; set; } = null!;
+    public string   To           { get; set; } = string.Empty;
     public string?  From         { get; set; }
-    public string   Body         { get; set; } = null!;
+    public string   Body         { get; set; } = string.Empty;
     public int      SimSlot      { get; set; }
     public string?  Reference    { get; set; }
     public string?  GatewayId    { get; set; }
@@ -177,11 +177,11 @@ public class SmsMessage : BaseAuditableEntity
 
 public class SmsInboundPart : BaseEntity
 {
-    public string   From                 { get; set; } = null!;
+    public string   From                 { get; set; } = string.Empty;
     public int      ConcatRef            { get; set; }
     public int      PartNumber           { get; set; }
     public int      TotalParts           { get; set; }
-    public string   Body                 { get; set; } = null!;
+    public string   Body                 { get; set; } = string.Empty;
     public long     GatewayId            { get; set; }
     public long     Ts                   { get; set; }
     public int      SimSlot              { get; set; }
@@ -208,18 +208,7 @@ public class TrackedAsset : BaseAuditableEntity
     // Navigation Properties
     public  List<TrackingUnit> TrackingUnits { get; set; } = new List<TrackingUnit>();
 }
-// public class TrackedAsset : BaseAuditableEntity
-// {
-//     public string TrackedAssetNo { get; set; } = string.Empty;
-//     public string? TrackedAssetCode { get; set; } = string.Empty;
-//     public string? VinSerNo { get; set; } = string.Empty;
-//     public string? PlateNo { get; set; } = string.Empty;
-//     public required string TrackedAssetDesc { get; set; } = string.Empty;
-//     public bool IsAvailable { get; set; } = true;
-//     public int? OldId { get; set; } = null;
-//     public string? OldVehicleNo { get; set; } = null;
-//     public List<TrackingUnit>? TrackingUnits { get; set; } = null;
-// }
+
 #endregion
 
 #region Servcies
@@ -235,11 +224,11 @@ public class ServiceLog : BaseAuditableEntity
     public decimal Amount { get; set; } = 0.0m;
     
     // Navigation Properties
-    public  Customer? Customer { get; set; } =null;
-    public  InvoiceItemGroup? InvoiceItemGroup { get; set; } =null;
-    public  ApplicationUser? CreatedByUser { get; set; }
-    public  List<Subscription> Subscriptions { get; set; } = null;
-    public  List<WialonTask> WialonTasks { get; set; } = null;
+    public  Customer? Customer { get; set; } =default;
+    public  InvoiceItemGroup? InvoiceItemGroup { get; set; } =default;
+    public  ApplicationUser? CreatedByUser { get; set; }=default;
+    public  List<Subscription> Subscriptions { get; set; } = new();
+    public  List<WialonTask> WialonTasks { get; set; } = new();
 
 }
 
@@ -269,9 +258,9 @@ public class Subscription : BaseEntity
     public decimal Amount => Math.Round(Days * DailyFees, 3, MidpointRounding.AwayFromZero);
     
     // Navigation Properties
-    public  ServiceLog? ServiceLog { get; set; }=null;
-    public  TrackingUnit? TrackingUnit { get; set; }=null;
-    public  InvoiceItem? InvoiceItem { get; set; } =null;
+    public  ServiceLog? ServiceLog { get; set; }=default;
+    public  TrackingUnit? TrackingUnit { get; set; }=default;
+    public  InvoiceItem? InvoiceItem { get; set; } =default;
 }
 
 
@@ -285,8 +274,8 @@ public class WialonTask : BaseEntity
     public bool IsExecuted { get; set; } = false;
     
     // Navigation Properties
-    public  ServiceLog? ServiceLog { get; set; } =null;
-    public  TrackingUnit? TrackingUnit { get; set; } =null;
+    public  ServiceLog? ServiceLog { get; set; } =default;
+    public  TrackingUnit? TrackingUnit { get; set; } =default;
 }
 
 #endregion
@@ -318,8 +307,8 @@ public class Invoice : BaseAuditableEntity
     public decimal GrandTotal { get; set; } = 0.0m;
     
     // Navigation Properties
-    public  Customer? Customer { get; set; } =null;
-    public  List<InvoiceItemGroup> InvoiceItemGroups { get; set; } = null;
+    public  Customer? Customer { get; set; } =default;
+    public  List<InvoiceItemGroup> InvoiceItemGroups { get; set; } = new();
 }
 
 // InvoiceItemGroup.cs - Clean POCO
@@ -333,9 +322,9 @@ public class InvoiceItemGroup : BaseEntity
     public decimal SubTotal { get; set; } = 0.0m;
     
     // Navigation Properties
-    public  Invoice? Invoice { get; set; } =null;
-    public  ServiceLog? ServiceLog { get; set; }=null;
-    public  List<InvoiceItem> InvoiceItems { get; set; } = null;
+    public  Invoice? Invoice { get; set; } =default;
+    public  ServiceLog? ServiceLog { get; set; }=default;
+    public  List<InvoiceItem> InvoiceItems { get; set; } = new();
 }
 
 // InvoiceItem.cs - Clean POCO
@@ -348,8 +337,8 @@ public class InvoiceItem : BaseEntity
     public decimal Amount { get; set; } = 0.0m;
     
     // Navigation Properties
-    public  Subscription? Subscription { get; set; } =null;
-    public  InvoiceItemGroup? InvoiceItemGroup { get; set; } =null;
+    public  Subscription? Subscription { get; set; } =default;
+    public  InvoiceItemGroup? InvoiceItemGroup { get; set; } =default;
 }
 
 #endregion
@@ -372,7 +361,7 @@ public class Ticket : BaseAuditableEntity
     public string? Note { get; set; }
     
     // Navigation Properties
-    public  TrackingUnit? TrackingUnit { get; set; } = null;
+    public  TrackingUnit? TrackingUnit { get; set; } = default;
     public  ApplicationUser? CreatedByUser { get; set; }
     public  ApplicationUser? LastModifiedByUser { get; set; }
 }

@@ -128,13 +128,9 @@
                             </MudToolBar>
 
                             <MudStack Row Spacing="1">
-                         @*         @if (_canSearch)
-                                     { *@
                                             <MudTextField T="string" ValueChanged="@(s => OnSearch(s))" Value="@Query.Keyword" Placeholder="@AppStrings.Search" Adornment="Adornment.End"
                                                           AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Small">
                                             </MudTextField>
-                                     @* } *@
-
                             </MudStack>
 
                         </MudStack>
@@ -266,14 +262,10 @@
 
         <PropertyColumn Property="x => x.SNo" Title="@L[_currentDto.GetMemberDisplayName(x=>x.SNo)]" />
         <PropertyColumn Property="x => x.SimCard" Title="@L[_currentDto.GetMemberDisplayName(x => x.SimCard)]" />
-        @* <PropertyColumn Property="x => x.SNo" Title="@L["SNo"]" /> *@
         <PropertyColumn Property="x => x.UnitName" Title="@L[_currentDto.GetMemberDisplayName(x=>x.UnitName)]" />
-        @* <PropertyColumn Property="x => x.TrackingUnitModelId" Title="@L[_currentDto.GetMemberDisplayName(x=>x.TrackingUnitModelId)]" /> *@
         <PropertyColumn Property="x => x.TrackingUnitModel" Title="@L[_currentDto.GetMemberDisplayName(x => x.TrackingUnitModel)]" />
         <PropertyColumn Property="x => x.UStatus" Title="@L[_currentDto.GetMemberDisplayName(x=>x.UStatus)]" />
-        @* <PropertyColumn Property="x => x.CustomerId" Title="@L[_currentDto.GetMemberDisplayName(x=>x.CustomerId)]" /> *@
         <PropertyColumn Property="x => x.Customer" Title="@L[_currentDto.GetMemberDisplayName(x => x.Customer)]" Groupable="true" />
-        @* <PropertyColumn Property="x => x.TrackedAssetId" Title="@L[_currentDto.GetMemberDisplayName(x => x.TrackedAssetId)]" /> *@
         <PropertyColumn Property="x => x.TrackedAsset" Title="@L[_currentDto.GetMemberDisplayName(x => x.TrackedAsset)]" />
         <PropertyColumn Property="x => x.InsMode" Title="@L[_currentDto.GetMemberDisplayName(x=>x.InsMode)]" />
         <PropertyColumn Property="x => x.WryDate" Format="yyyy-MM-dd" Title="@L[_currentDto.GetMemberDisplayName(x=>x.WryDate)]" />

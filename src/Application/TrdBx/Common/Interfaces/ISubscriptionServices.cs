@@ -2,7 +2,6 @@
 
 using CleanArchitecture.Blazor.Application.Common.Results;
 using CleanArchitecture.Blazor.Application.Common.Services;
-using CleanArchitecture.Blazor.Application.Common.Shared;
 using CleanArchitecture.Blazor.Domain.Enums;
 
 namespace CleanArchitecture.Blazor.Application.Common.Interfaces;
