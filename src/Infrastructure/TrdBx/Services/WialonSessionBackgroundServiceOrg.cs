@@ -1,25 +1,28 @@
-using CleanArchitecture.Blazor.Application.Common.Interfaces;
-using CleanArchitecture.Blazor.Domain;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
+using CleanArchitecture.Blazor.Domain;
 
 namespace CleanArchitecture.Blazor.Infrastructure.Services;
 
-public class WialonSessionBackgroundService : BackgroundService
+/// <summary>
+/// Background service that manages Wialon session lifecycle
+/// Ensures session is maintained and automatically reconnects when needed
+/// </summary>
+public class WialonSessionBackgroundServicex : BackgroundService, IDisposable
 {
     private readonly IWialonService _sessionService;
-    private readonly ILogger<WialonSessionBackgroundService> _logger;
+    private readonly ILogger<WialonSessionBackgroundServicex> _logger;
     private readonly SemaphoreSlim _startupLock = new(1, 1);
     private bool _isStarted;
     private bool _disposed;
-
+    
+    // Event handlers for cleanup
     private EventHandler<WialonSessionEventArgs>? _statusHandler;
     private EventHandler<WialonSessionEventArgs>? _expiredHandler;
     private EventHandler<WialonSessionEventArgs>? _tokenExpiringHandler;
 
-    public WialonSessionBackgroundService(
+    public WialonSessionBackgroundServicex(
         IWialonService sessionService,
-        ILogger<WialonSessionBackgroundService> logger)
+        ILogger<WialonSessionBackgroundServicex> logger)
     {
         _sessionService = sessionService ?? throw new ArgumentNullException(nameof(sessionService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
@@ -29,22 +32,36 @@ public class WialonSessionBackgroundService : BackgroundService
     {
         _logger.LogInformation("Wialon Session Background Service starting");
 
-        _statusHandler = (_, e) => _logger.LogInformation(
-            "Session status changed: Active={IsActive}, ID={SessionId}, Message={Message}, Time={Timestamp}",
-            e.IsActive, e.SessionId ?? "null", e.Message, e.Timestamp);
+        // Setup event handlers with logging
+        _statusHandler = (s, e) =>
+        {
+            _logger.LogInformation(
+                "Session status changed: Active={IsActive}, ID={SessionId}, Message={Message}, Time={Timestamp}",
+                e.IsActive, e.SessionId ?? "null", e.Message, e.Timestamp);
+        };
 
-        _expiredHandler = (_, e) => _logger.LogWarning(
-            "Session expired at {Timestamp}: {Message}", e.Timestamp, e.Message);
+        _expiredHandler = (s, e) =>
+        {
+            _logger.LogWarning("Session expired at {Timestamp}: {Message}", e.Timestamp, e.Message);
+        };
 
-        _tokenExpiringHandler = (_, e) => _logger.LogError(
-            "Token expiring at {Timestamp}: {Message}", e.Timestamp, e.Message);
+        _tokenExpiringHandler = (s, e) =>
+        {
+            _logger.LogError("Token expiring at {Timestamp}: {Message}", e.Timestamp, e.Message);
+            // Here you could add custom logic like:
+            // - Send email notification to admin
+            // - Log to monitoring system
+            // - Trigger token refresh from secure storage
+        };
 
+        // Subscribe to service events
         _sessionService.SessionStatusChanged += _statusHandler;
         _sessionService.SessionExpired += _expiredHandler;
         _sessionService.TokenExpiring += _tokenExpiringHandler;
 
         try
         {
+            // Ensure only one initialization attempt
             await _startupLock.WaitAsync(stoppingToken);
             try
             {
@@ -59,11 +76,14 @@ public class WialonSessionBackgroundService : BackgroundService
                 _startupLock.Release();
             }
 
+            // Main monitoring loop
             while (!stoppingToken.IsCancellationRequested)
             {
                 try
                 {
                     await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken);
+                    
+                    // Periodic health check
                     if (!await _sessionService.IsSessionValidAsync())
                     {
                         _logger.LogWarning("Session health check failed, attempting reconnect");
@@ -83,12 +103,17 @@ public class WialonSessionBackgroundService : BackgroundService
         }
         finally
         {
-            if (_statusHandler != null) _sessionService.SessionStatusChanged -= _statusHandler;
-            if (_expiredHandler != null) _sessionService.SessionExpired -= _expiredHandler;
-            if (_tokenExpiringHandler != null) _sessionService.TokenExpiring -= _tokenExpiringHandler;
-
+            // Cleanup event handlers
+            if (_statusHandler != null)
+                _sessionService.SessionStatusChanged -= _statusHandler;
+            if (_expiredHandler != null)
+                _sessionService.SessionExpired -= _expiredHandler;
+            if (_tokenExpiringHandler != null)
+                _sessionService.TokenExpiring -= _tokenExpiringHandler;
+            
             _logger.LogInformation("Wialon Session Background Service stopping");
-
+            
+            // Attempt graceful logout
             try
             {
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
@@ -101,6 +126,9 @@ public class WialonSessionBackgroundService : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Initializes the Wialon session with retry logic
+    /// </summary>
     private async Task InitializeSessionWithRetryAsync(CancellationToken stoppingToken)
     {
         const int maxRetries = 5;
@@ -111,21 +139,23 @@ public class WialonSessionBackgroundService : BackgroundService
         {
             try
             {
-                _logger.LogInformation("Initializing Wialon session (Attempt {Attempt}/{MaxRetries})",
+                _logger.LogInformation("Initializing Wialon session (Attempt {Attempt}/{MaxRetries})", 
                     retryCount + 1, maxRetries);
-
+                
                 var success = await _sessionService.EnsureSessionAsync(stoppingToken);
                 if (success)
                 {
                     _logger.LogInformation("Wialon session initialized successfully");
                     return;
                 }
-
+                
                 retryCount++;
                 if (retryCount < maxRetries)
                 {
+                    // Exponential backoff
                     var delay = TimeSpan.FromMilliseconds(baseDelay.TotalMilliseconds * Math.Pow(2, retryCount - 1));
-                    _logger.LogWarning("Failed to initialize session, retrying in {DelaySeconds:F1} seconds", delay.TotalSeconds);
+                    _logger.LogWarning("Failed to initialize session, retrying in {DelaySeconds:F1} seconds", 
+                        delay.TotalSeconds);
                     await Task.Delay(delay, stoppingToken);
                 }
             }
@@ -133,6 +163,7 @@ public class WialonSessionBackgroundService : BackgroundService
             {
                 _logger.LogError(ex, "Error initializing Wialon session (Attempt {Attempt})", retryCount + 1);
                 retryCount++;
+                
                 if (retryCount < maxRetries && !stoppingToken.IsCancellationRequested)
                 {
                     var delay = TimeSpan.FromMilliseconds(baseDelay.TotalMilliseconds * Math.Pow(2, retryCount - 1));
@@ -142,7 +173,15 @@ public class WialonSessionBackgroundService : BackgroundService
         }
 
         if (!stoppingToken.IsCancellationRequested)
+        {
             _logger.LogError("Failed to initialize Wialon session after {MaxRetries} attempts", maxRetries);
+        }
+    }
+
+    public override async Task StopAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Wialon Session Background Service is stopping");
+        await base.StopAsync(cancellationToken);
     }
 
     public override void Dispose()
@@ -154,4 +193,14 @@ public class WialonSessionBackgroundService : BackgroundService
         }
         base.Dispose();
     }
+/* 
+    protected override void Dispose(bool disposing)
+    {
+        if (!_disposed && disposing)
+        {
+            _startupLock?.Dispose();
+            _disposed = true;
+        }
+        base.Dispose(disposing);
+    } */
 }
