@@ -71,7 +71,7 @@ public class ImportWialonUnitsCommandHandler :
                // { _localizer[_dto.GetMemberDisplayName(x=>x.StatusOnWialon)], (row, item) => item.StatusOnWialon = string.IsNullOrEmpty(row[_localizer[_dto.GetMemberDisplayName(x=>x.Deactivation)]].ToString()) ? "Active" : "Inactive"  }
                 { _localizer[_dto.GetMemberDisplayName(x=>x.Deactivation)], (row, item) => item.Deactivation = string.IsNullOrEmpty(row["Deactivation"].ToString()) ? null : DateTime.Parse(row["Deactivation"].ToString())  },
                 { _localizer[_dto.GetMemberDisplayName(x=>x.StatusOnWialon)], (row, item) => item.StatusOnWialon = string.IsNullOrEmpty(row["Deactivation"].ToString()) ? WStatus.Active : WStatus.Inactive  }
-            }, _localizer[_dto.GetClassDescription()]);
+            }, _localizer["Units"]);
 
 
         if (result.Succeeded && result.Data is not null)

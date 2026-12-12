@@ -27,6 +27,7 @@ public static partial class DependencyInjection
         AddFonts();
         services.AddWialonServices(configuration);
         services.AddBackupRestoreServices(configuration);
+
         services.AddSmsServices(configuration);
         return services;
     }
@@ -34,41 +35,82 @@ public static partial class DependencyInjection
     /// <summary>
     /// Adds Wialon-specific services to the DI container
     /// </summary>
+
+
     public static IServiceCollection AddWialonServices(
         this IServiceCollection services,
         IConfiguration configuration)
     {
-        // Validate configuration
+        // ---- Validate config at startup (fail fast) ----
         var wialonConfig = configuration.GetSection("Wialon").Get<WialonSessionConfig>();
         if (wialonConfig == null)
-        {
             throw new InvalidOperationException("Wialon configuration section is missing from appsettings.json");
-        }
-        
+
         if (string.IsNullOrWhiteSpace(wialonConfig.Token))
-        {
             throw new InvalidOperationException(
                 "Wialon token is not configured. Please set it in appsettings.json, user secrets, or environment variables.");
-        }
 
-        // Register configuration for IOptions injection
+        // ---- Bind options (reloadOnChange=true is set by the default host builder) ----
         services.Configure<WialonSessionConfig>(configuration.GetSection("Wialon"));
-        
-        // Register typed HttpClient for Wialon service
-        // This will automatically register IWialonService with the correct HttpClient
-        services.AddHttpClient<IWialonService, WialonService>((serviceProvider, client) =>
-        {
-            var config = configuration.GetSection("Wialon").Get<WialonSessionConfig>();
-            client.BaseAddress = new Uri(config?.BaseUrl ?? "https://cms.eagleeye.ly");
-            client.Timeout = TimeSpan.FromSeconds(30);
-            client.DefaultRequestHeaders.Add("User-Agent", "BlazorServer-WialonClient/1.0");
-        });
-        
-        // Register background service for automatic session management
+
+        // ---- Stateful Wialon service: MUST be Singleton ----
+        // WialonSessionBackgroundService is a singleton and injects IWialonService.
+        // A scoped/transient registration would either fail DI validation or create
+        // a fresh unauthenticated instance per request.
+        services.AddSingleton<IWialonService, WialonService>();
+
+        // ---- Runtime configuration service: Singleton so the config lock is shared ----
+        services.AddSingleton<IWialonConfigurationService, WialonConfigurationService>();
+
+        // ---- Background keep-alive ----
         services.AddHostedService<WialonSessionBackgroundService>();
 
         return services;
     }
+
+    // public static IServiceCollection AddWialonServices(
+    //     this IServiceCollection services,
+    //     IConfiguration configuration)
+    // {
+
+    //     services.AddScoped<IWialonConfigurationService, WialonConfigurationService>();
+
+    //     // Validate configuration
+    //     var wialonConfig = configuration.GetSection("Wialon").Get<WialonSessionConfig>();
+    //     if (wialonConfig == null)
+    //     {
+    //         throw new InvalidOperationException("Wialon configuration section is missing from appsettings.json");
+    //     }
+        
+    //     if (string.IsNullOrWhiteSpace(wialonConfig.Token))
+    //     {
+    //         throw new InvalidOperationException(
+    //             "Wialon token is not configured. Please set it in appsettings.json, user secrets, or environment variables.");
+    //     }
+
+    //     // Register configuration for IOptions injection
+    //     services.Configure<WialonSessionConfig>(configuration.GetSection("Wialon"));
+        
+    //     // Register typed HttpClient for Wialon service
+    //     // This will automatically register IWialonService with the correct HttpClient
+    //     services.AddHttpClient<IWialonService, WialonService>((serviceProvider, client) =>
+    //     {
+    //         var config = configuration.GetSection("Wialon").Get<WialonSessionConfig>();
+    //         client.BaseAddress = new Uri(config?.BaseUrl ?? "https://cms.eagleeye.ly");
+    //         client.Timeout = TimeSpan.FromSeconds(30);
+    //         client.DefaultRequestHeaders.Add("User-Agent", "BlazorServer-WialonClient/1.0");
+    //     });
+        
+    //     // Register background service for automatic session management
+    //     services.AddHostedService<WialonSessionBackgroundService>();
+
+
+    //     return services;
+    // }
+
+
+
+
 
     private static IServiceCollection AddBackupRestoreServices(this IServiceCollection services, IConfiguration configuration)
     {
@@ -90,7 +132,9 @@ public static partial class DependencyInjection
                 throw new InvalidOperationException($"DB Provider {databaseSettings.DBProvider} is not supported.");
         }
 
-        services.AddScoped<IBackupRestoreService, BackupRestoreService>();
+                services.AddScoped<IBackupRestoreService, BackupRestoreService>();
+
+
         return services;
     }
 
@@ -112,6 +156,7 @@ public static partial class DependencyInjection
         services.AddHttpClient<ISmsGatewayClient, SmsGatewayClient>();
 
         services.AddScoped<ISmsCursorStore, EfSmsCursorStore>();
+
 
     return services;
 
